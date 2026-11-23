@@ -1,153 +1,209 @@
-# GameBoXD (VideojuegosApi) 
+# GameBoXD
 
+**GameBoXD** es una plataforma full-stack para gestionar, recomendar y reseñar videojuegos, inspirada en Letterboxd o Backloggd. Permite registrar títulos, puntuarlos, escribir reseñas y mantener listas personales de juegos jugados y pendientes, con autenticación de usuarios.
 
-**GameBoXD** es una plataforma full-stack interactiva diseñada para la gestión, recomendación y valoración de videojuegos. Inspirada en plataformas como Letterboxd o Backloggd, GameBoXD permite a los usuarios  escribir reseñas calificar juegos y mantener un seguimiento de las horas que lleva jugadas.
-El sistema se compone de una **API REST** en el backend, un **frontend estático** y una infraestructura con despliegues automatizados (CI/CD) y alta disponibilidad híbrida, usando AWS EC2 y Render.
+El proyecto se compone de una **API REST** (Spring Boot + MongoDB Atlas), un **frontend estático** sin bundler y un despliegue automatizado en **Render** (API) y **GitHub Pages** (web).
+
+**Entornos publicados**
+
+| Servicio | URL |
+| --- | --- |
+| Frontend | https://lepipae.github.io/GameBoXD/ |
+| API | https://gameboxd-2nio.onrender.com/api |
+| Swagger UI | https://gameboxd-2nio.onrender.com/swagger-ui/index.html |
 
 ---
 
-##  Arquitectura y Stack Tecnológico
+## Stack tecnológico
 
-### Backend (API REST)
-*   **Java 21**: Version estable de Java.
-*   **Spring Boot 4.0.6**: Nucleo de la API REST.
-*   **Spring Security & JWT (io.jsonwebtoken 0.12.5)**: autenticacion para los usuarios registrados **BCrypt**.
-*   **Spring Data MongoDB**: Integracion con el ecosistema de MongoDB.
-*   **Springdoc OpenAPI / Swagger UI 2.5.0**: Interfaz visual de pruebas para la API.
-*   **Testing robusto**: Pruebas unitarias de servicios y lógica con **JUnit 5**, mocks con **Mockito** e informes de cobertura de código generados mediante **JaCoCo**.
+### Backend
+- **Java 26** (`<java.version>26</java.version>` en `pom.xml`). Un JDK 21 no compila: falla con `release version 26 not supported`.
+- **Spring Boot 4.0.10** (parent BOM; mantiene actualizadas las dependencias transitivas corregidas).
+- Spring Web MVC sobre Tomcat 11, Spring Security 7 + autenticación JWT (`jjwt 0.12.5`) con contraseñas `BCrypt`.
+- **Spring Data MongoDB 5** contra MongoDB Atlas; validación con Hibernate Validator 9; Spring Boot Actuator (`/actuator/health`).
+- **Springdoc OpenAPI 2.5.0** → Swagger UI para probar la API.
+- **JaCoCo 0.8.15** para cobertura (primera versión compatible con el class file de Java 26).
 
-### DevOps y Despliegue
-*   **Contenedor Docker**: Dockerización optimizada con Maven y Alpine JRE 21. Incluye limitaciones para recursos escasos para el deployment en render con su Free Tier.
-*   **CI/CD con GitHub Actions**:
-    *   **Despliegue Backend (AWS EC2)**: Pipeline automático para compilar, probar y transferir el JAR a un servidor EC2 de Amazon Web Services, levantándolo de forma segura como un demonio del sistema mediante `systemd` (`miapp.service`) que se asegura de que la aplicacion se inicie automaticamente al encender el servidor.
-    *   **Despliegue Frontend (GitHub Pages)**: Alojamiento para el frontend de la APP.
+### Frontend
+- HTML5, CSS3 y **ES modules sin bundler** en `web/`. Fuente Inter auto-hospedada.
+- **Vitest + jsdom** para los tests (97 tests en 13 archivos, `cd web && npm test`).
+- Diseño responsive con media queries ≤600 px, foco visible y atributos ARIA en los controles icono.
 
+### Infraestructura y CI/CD
+- **Docker multi-etapa**: compilación con `maven:3.9-eclipse-temurin-26` y ejecución con `eclipse-temurin:26-jre-alpine`, usuario no-root, `-Xmx256m -XX:+UseSerialGC` (ajustado al plan gratuito de Render).
+- **Render** (Blueprint `render.yaml`, región Frankfurt) aloja la API; **GitHub Pages** aloja `web/`.
+- Tres flujos de GitHub Actions en `.github/workflows/`:
+  - `deploy.yml`: compila con JDK 26 y dispara el deploy hook de Render cuando cambian `src/**`, `pom.xml`, `Dockerfile` o `render.yaml`. No ejecuta tests (dependen de Atlas y su latencia puede tumbar el job en cascada).
+  - `pages.yml`: publica el contenido de `web/` en GitHub Pages en cada push a `main`.
+  - `keep-alive.yml`: ping cada 10 minutos a `/api/ping` para evitar el arranque en frío del plan free de Render.
 
-##  Instalación, Configuración y Ejecución
+---
+
+## Estructura del repositorio
+
+```
+.
+├── pom.xml                      # Java 26, Spring Boot 4.0.10, JaCoCo
+├── Dockerfile                   # Build multi-etapa para Render
+├── render.yaml                  # Blueprint del servicio Docker
+├── .env.example                 # Plantilla de variables de entorno
+├── src/
+│   ├── main/java/org/palomafp/apijuegos/api/
+│   │   ├── controladores/       # REST controllers (API + ping + imágenes)
+│   │   ├── services/            # Lógica de negocio y caché temporal
+│   │   ├── repositories/        # Repositorios Spring Data MongoDB
+│   │   ├── modelo/              # Entidades, DTOs y validadores
+│   │   └── security/            # JWT, filtros y configuración de seguridad
+│   ├── main/resources/application.properties
+│   └── test/                    # JUnit 5 + Mockito + tests de integración
+├── web/
+│   ├── index.html               # Landing: hero, recomendaciones, catálogo
+│   ├── busqueda.html            # Búsqueda y filtros con paginación
+│   ├── detalleJuego.html        # Ficha de un juego
+│   ├── insertar.html            # Alta de juegos
+│   ├── login.html               # Inicio de sesión / registro
+│   ├── miLista.html             # Lista personal del usuario
+│   └── recursos/
+│       ├── style.css            # Estilos compartidos (fuente de verdad)
+│       ├── api.js, auth.js, header.js, redirect.js, ui.js
+│       ├── img/                 # SVG versionados (iconos y marca)
+│       ├── <pagina>/            # CSS y JS específicos + __tests__/
+│       └── fuentes/             # Inter auto-hospedada
+└── .github/workflows/           # deploy.yml, pages.yml, keep-alive.yml
+```
+
+---
+
+## Puesta en marcha local
 
 ### Prerrequisitos
-*   **Java Development Kit (JDK) 21** configurado en el sistema.
-*   **MongoDB**: Servidor MongoDB local en ejecución (`localhost:27017`) o un clúster de MongoDB Atlas listo.
-*   **Maven**: Opcional (se suministra el Maven Wrapper `./mvnw`).
 
-### 1. Configuración de Variables de Entorno (`.env`)
-El backend utiliza archivos `.env` para mantener secretos como contraseñas y
-conexiones. Copia el archivo de ejemplo y rellena tus propios valores:
+- **JDK 26** (`JAVA_HOME` apuntando a JDK 26). El repo incluye el Maven Wrapper (`./mvnw`).
+- Acceso a **MongoDB Atlas**: la URI del clúster está en `application.properties` y las credenciales se inyectan por `.env`.
+- **Node.js + npm** solo si vas a ejecutar los tests del frontend.
+
+### 1. Variables de entorno
 
 ```bash
 cp .env.example .env
 ```
 
-> ⚠️ **Nunca commitees el archivo `.env`** (ya está en `.gitignore`). Contiene
-> secretos reales. Usa `.env.example` como plantilla con valores de ejemplo.
-
-Ejemplo de `.env` (valores de ejemplo, NO reales):
+El código actual consume únicamente estas cuatro variables:
 
 ```env
-# Conexión de la base de datos MongoDB
 MONGO_USER=your_user
 MONGO_PASS=your_password
 MONGO_DB=Api
-
-# Clave secreta fuerte (mínimo de 256 bits) para la firma y verificación de tokens JWT
-CLAVE_CIFRADO=a_long_random_secret_at_least_32_chars
-
-# Host donde corre el servidor de producción (empleado por los scripts frontend)
-EC2_HOST=localhost
-
-# Render deploy webhook (despliegue automático en push a main)
-RENDER_DEPLOY_URL=https://api.render.com/deploy/srv-XXXX?key=YOUR_RENDER_DEPLOY_KEY
-
-# SteamGridDB
-STEAM_GRID_API_KEY=your_steam_grid_api_key
-
-# Steam Web API
-STEAM_API_KEY=your_steam_api_key
+CLAVE_CIFRADO=una_clave_aleatoria_de_al_menos_32_caracteres
 ```
 
-### 2. Ejecutar el Backend (Spring Boot API)
-Abre tu consola en la raíz del proyecto y arranca el servidor utilizando el wrapper de Maven según tu sistema operativo:
+> ⚠️ Nunca commitees `.env`: contiene secretos reales y está en `.gitignore`.
+>
+> El resto de entradas de `.env.example` (`EC2_HOST`, `RENDER_DEPLOY_URL`, `STEAM_GRID_API_KEY`, `STEAM_API_KEY`) son heredadas del antiguo despliegue en EC2 y **ya no se usan**. En Render, `MONGO_*` y `CLAVE_CIFRADO` se definen en el panel del servicio (no en `render.yaml`) y el hook de despliegue se guarda como secreto de GitHub `RENDER_DEPLOY_HOOK_URL`.
 
-*   **Entornos Linux**:
-    ```bash
-    chmod +x mvnw
-    ./mvnw spring-boot:run
-    ```
-*   **Entornos Windows**:
-    ```cmd
-    mvnw.cmd spring-boot:run
-    ```
+### 2. Backend
 
-El servidor REST levantará de forma local en el puerto `8080`.
-*   **Swagger interactivo**: Accede desde el navegador a `http://localhost:8080/swagger-ui/index.html` para probar directamente los endpoints.
-
-### 3. Levantar el Frontend Estático
-La interfaz de usuario está en el directorio `web/`. Como son archivos estáticos interactivos (HTML/CSS/JS), puedes servirlos utilizando cualquier servidor web ligero para evitar problemas de CORS:
-
-*   **Opción A: Extensión Live Server en VS Code**: Haz clic derecho sobre `web/index.html` y pulsa "Open with Live Server".
-*   **Opción B: Servidor local rápido con Python**:
-    ```bash
-    cd web
-    python -m http.server 3000
-    ```
-
-
-Navega a `http://localhost:3000` y ahi estara la web.
-
----
-
-##  Recursos gráficos del frontend
-
-Las imagenes de la interfaz se dividen en dos grupos, para que ninguna vuelva a depender de un hosting externo que pueda desaparecer:
-
-*   **Iconos y marca (`web/recursos/img/`)**: son SVG dibujados a medida y versionados en el propio repositorio (`logo-gameboxd`, `favicon`, `user`, `search`, `search-empty`, `flecha`, `github`, `escuela`, `placeholder-game`, `error-pistachos`). No dependen de ninguna red, asi que siempre se ven.
-*   **Imagenes de juegos**: son portadas reales alojadas por terceros, habitualmente enlaces a [SteamGridDB](https://www.steamgriddb.com/), que es de donde el propio formulario de `insertar.html` sugiere sacar las URLs.
-
-Ademas, `web/recursos/api.js` expone el gestor `window.GameBoXDImagenes` para centralizar el uso de imagenes:
-
-*   `esUrlImagenValida(url)`: descarta vacios y el texto literal `placeholder` que el backend guarda cuando el usuario no facilita una portada.
-*   `aplicarImagen(img, url, [alFallar])`: asigna la portada y, si la URL no es valida o el host ya no responde, cae a la portada local `placeholder-game.svg` en lugar de mostrar el icono de imagen rota. El tercer parametro permite otro comportamiento, por ejemplo ocultar el logo de una desarrolladora que no tenga uno.
-
-Esto es importante porque el bucket de S3 que usaba el proyecto dejo de existir, y **las URLs antiguas siguen guardadas en la base de datos**: por eso los juegos con portada antigua se muestran con la portada generica en lugar de romperse.
-
-> Las imagenes de juegos usadas por defecto en la portada de la web provienen de
-> [SteamGridDB](https://www.steamgriddb.com/game/5403655) (Helldivers II), un proyecto
-> sin fines de lucro; se agradece el enlace si se reutilizan sus imagenes.
-
----
-
-##  Despliegue de Producción con Docker
-
-El proyecto cuenta con un `Dockerfile` para compilar y servir de manera óptima:
-
-1.  **Etapa de Construcción**: Descarga las dependencias necesarias y compila un JAR listo para producción (`api-0.0.1-SNAPSHOT.jar`) omitiendo los tests.
-2.  **Etapa de Ejecución**: Copia el ejecutable y levanta una máquina virtual de Java con límites de memoria para evitar fallos de out-of-memory en servidores gratuitos:
-    *   `-Xmx256m`: Limita la RAM utilizable por la máquina virtual de Java a 256 MB.
-    *   `-XX:+UseSerialGC`: Habilita el recolector de basura serial, excelente para procesadores virtuales de un solo núcleo compartidos.
-
-### Instrucciones para levantar el contenedor:
 ```bash
-# Construir la imagen localmente
-docker build -t gameboxd-api.
+export JAVA_HOME=/usr/lib/jvm/java-26
+./mvnw spring-boot:run
+```
 
-# Ejecutar el contenedor mapeando el puerto 8080 y pasando el archivo .env
+La API queda en `http://localhost:8080` y Swagger UI en `http://localhost:8080/swagger-ui/index.html`.
+
+### 3. Frontend
+
+```bash
+cd web
+python3 -m http.server 3000
+```
+
+Abre `http://localhost:3000`.
+
+> **Importante — CORS:** `web/recursos/api.js` fija `https://gameboxd-2nio.onrender.com/api` como `BASE_URL`, y `CorsConfig.java` solo permite los orígenes `https://lepipae.github.io`, `https://gameboxd-2nio.onrender.com`, `http(s)://localhost:3000` y `http(s)://localhost:5500`. Sirve la web en **3000 o 5500**; desde cualquier otro puerto las peticiones a la API serán bloqueadas. Para apuntar la web a una API local hay que cambiar `BASE_URL` en `api.js` y añadir el origen a la whitelist.
+
+### 4. Tests
+
+```bash
+# Backend: 157 tests (necesita conectividad con MongoDB Atlas)
+export JAVA_HOME=/usr/lib/jvm/java-26
+./mvnw -o test
+
+# Frontend: 97 tests (Vitest + jsdom)
+cd web && npm test
+```
+
+Con las dependencias ya descargadas, `./mvnw -o compile` funciona en modo offline.
+
+---
+
+## API REST (resumen)
+
+Base: `/api`. Todas las respuestas de error tienen el formato `{ "error": "...", "status": n }`.
+
+| Endpoint | Uso principal |
+| --- | --- |
+| `POST /api/auth/login` | Login; devuelve el token JWT |
+| `GET /api/videojuegos/pagina?page&size&q&tag&dev` | Catálogo paginado; total en la cabecera `X-Total-Count` |
+| `GET /api/videojuegos/recomendaciones?limit` | Recomendaciones aleatorias (agregación `$sample`) |
+| `GET /api/videojuegos/mas-resenyas` | Juego más reseñado (hero del index) |
+| `GET /api/videojuegos/lote` · `/desarrolladoras/opciones` | Carga agrupada para formularios |
+| `GET /api/videojuegos/{miId}` · `POST /api/videojuegos` · `DELETE /api/videojuegos/{miId}` | CRUD de juegos |
+| `GET /api/ficha/{miId}` | Ficha completa de un juego |
+| `GET /api/lista/{miId}` · `/{miId}/ficha` · `POST /api/lista` · `DELETE /api/lista/{miId}` | Lista personal del usuario |
+| `GET /api/usuarios` · `POST /api/usuarios` | Gestión de usuarios |
+| `GET /api/desarrolladoras` · `/lote` · `/nombre/{nombre}` | Desarrolladoras |
+| `GET /api/imagenes?url=&w=&h=` | Proxy de portadas: solo `cdn2.steamgriddb.com`, escalado progresivo y caché de 7 días |
+| `GET /api/ping` | Sonda de keep-alive (no toca la base de datos) |
+| `GET /actuator/health` | Health check usado por Render |
+
+> `detalleJuego.html?id=` espera el **`miId` numérico** (el que usa `GET /api/ficha/{miId}`), no el id de MongoDB.
+
+---
+
+## Convenciones del frontend
+
+- `web/recursos/style.css` es la **fuente de verdad** para reset, header, footer, buscador, títulos, foco y fondo. El CSS específico de cada página no duplica esas reglas.
+- No renombrar los IDs usados por los scripts (`btn-user-icon`, `search-input-field`, `results-grid`, `hero-imagen`, `r1`…`r4`, etc.).
+- Toda `<img>` lleva `alt` (vacío si es decorativa); los botones icono llevan `aria-label`; los contenedores de toasts llevan `aria-live="polite"`.
+- `window.GameBoXDImagenes` (`recursos/api.js`) centraliza las portadas:
+  - `tieneUrlImagen(url)` descarta valores vacíos.
+  - `aplicarImagen(img, url, alFallar?)` cae a `placeholder-game.svg` si la imagen falla.
+  - `aplicarImagenResponsiva(img, url, alFallar?, anchos, sizes)` genera `srcset`/`sizes` y usa el proxy `/api/imagenes`.
+- Las portadas son de terceros (SteamGridDB); el antiguo bucket S3 desapareció y sus URLs siguen en la BD, por eso esos juegos muestran la portada genérica. Los iconos y la marca sí son SVG propios y versionados.
+
+---
+
+## Rendimiento
+
+- Paginación real en servidor (`/videojuegos/pagina` + `X-Total-Count`), agregación `$sample` para recomendaciones, endpoints `/lote` y proyecciones para cargar menos campos.
+- Proxy `/api/imagenes` con lista blanca, escalado progresivo por mitades y `Cache-Control: max-age=604800, immutable`.
+- `CacheTemporal` en memoria para catálogo, hero y ficha, con `Cache-Control` público acorde en las respuestas.
+- 11 índices de MongoDB creados de forma idempotente al arrancar (`IndicesMongo`).
+- Compresión HTTP y hilos virtuales habilitados en `application.properties`.
+- Frontend con `srcset` en búsqueda, ficha y tarjetas del index.
+
+---
+
+## Despliegue
+
+- **API (Render):** el push a `main` que toque `src/**`, `pom.xml`, `Dockerfile` o `render.yaml` ejecuta `deploy.yml`, que compila el JAR con JDK 26 y llama al deploy hook de Render. Render construye la imagen del `Dockerfile`, usa `/actuator/health` como health check e inyecta los secretos desde su panel.
+- **Frontend (GitHub Pages):** cada push a `main` ejecuta `pages.yml` y publica `web/`.
+- **Keep-alive:** `keep-alive.yml` consulta `/api/ping` cada 10 minutos para mantener despierta la API del plan free. Se usa `/api/ping` y no `/actuator/health` porque este último devuelve 503 si Atlas falla, lo que impediría despertar el contenedor.
+
+### Docker local
+
+```bash
+docker build -t gameboxd-api .
 docker run -d -p 8080:8080 --env-file .env --name gameboxd-app gameboxd-api
 ```
 
 ---
 
-##  Integración Continua y Despliegue Automático (CI/CD)
+## Estado de las dependencias
 
-El repositorio incorpora dos flujos de trabajo de GitHub Actions automatizados en `.github/workflows`:
-
-1.  **Despliegue de la API a AWS EC2 (`deploy.yml`)**:
-    *   Se activa automáticamente en cada push sobre `main` que involucre archivos dentro de `src/**`.
-    *   **Paso 1**: Descarga el repositorio, configura JDK 21 de Maven y construye el empaquetado JAR de producción.
-    *   **Paso 2**: Sube el JAR a los artefactos de la ejecución y lo descarga en la fase de despliegue.
-    *   **Paso 3**: Utiliza SSH y SCP para transferir de manera segura el nuevo archivo JAR a la instancia EC2 configurada, autogenera el `.env` remoto utilizando los secretos encriptados del repositorio de GitHub, y reinicia el servicio gestionado por `miapp.service`.
-2.  **Despliegue del Frontend a GitHub Pages (`pages.yml`)**:
-    *   Se activa en pushes a la rama principal.
-    *   Empaqueta todo el contenido del directorio `/web` y lo despliega de forma nativa en GitHub Pages.
+- **Maven:** tras actualizar el parent a Spring Boot 4.0.10, un escaneo OSV de los 124 artefactos resueltos no reporta vulnerabilidades. Spring Framework 7.0.11, Security 7.0.9, Tomcat 11.0.27, Logback 1.5.38, Log4j 2.25.5 y Jackson 2.21.8/3.1.8 incluyen los parches de seguridad correspondientes.
+- **npm:** `springdoc 2.5.0`, `jjwt 0.12.5` y `JaCoCo 0.8.15` no tienen avisos conocidos. Los avisos de `npm audit` afectan solo a `devDependencies` del toolchain de Vitest (no se envían al navegador) y requerirían subir a Vitest 5.x.
 
 ---
-*Desarrollado para el IES Virgen de la Paloma para el Grado Superior en Desarrollo de Aplicaciones Multiplataforma (DAM).*
+
+*Desarrollado para el IES Virgen de la Paloma, Grado Superior en Desarrollo de Aplicaciones Multiplataforma (DAM).*
