@@ -5,7 +5,11 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.6</version>
+        <!-- 4.0.10 es el parche mas reciente de la rama 4.0.x. Arrastra las
+             versiones corregidas de Spring Framework 7.0.11, Security 7.0.9,
+             Tomcat 11.0.27, Logback 1.5.38, Log4j 2.25.5 y Jackson 2.21.8/3.1.8,
+             que cierran los CVEs presentes en 4.0.6 (ver auditoria OSV). -->
+        <version>4.0.10</version>
         <relativePath/> </parent>
     <groupId>org.palomafp.webjuegos</groupId>
     <artifactId>api</artifactId>
