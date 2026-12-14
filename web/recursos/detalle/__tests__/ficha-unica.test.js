@@ -121,7 +121,7 @@ describe('detalleJuego.html — adelanta la ficha con un preload', () => {
         // reutiliza la respuesta si la URL coincide con la del `fetch`.
         const html = fs.readFileSync(path.join(WEB_ROOT, 'detalleJuego.html'), 'utf8');
         const api = fs.readFileSync(path.join(WEB_ROOT, 'recursos/api.js'), 'utf8');
-        const base = api.match(/const BASE_URL = '([^']+)'/)[1];
+        const base = api.match(/const BASE_URL_PRIMARIO = '([^']+)'/)[1];
 
         expect(html).toContain("enlace.as = 'fetch'");
         expect(html).toContain("enlace.crossOrigin = 'anonymous'");

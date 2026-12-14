@@ -142,7 +142,7 @@ describe('Hero dinámico: juego con más reseñas', () => {
         const script = fs.readFileSync(
             path.join(WEB_ROOT, 'recursos/index/indexScript.js'), 'utf8');
 
-        const base = api.match(/const BASE_URL = '([^']+)'/)[1];
+        const base = api.match(/const BASE_URL_PRIMARIO = '([^']+)'/)[1];
         const preload = html.match(/<link rel="preload" as="fetch" href="([^"]+)"\s+crossorigin>/);
 
         expect(preload, 'index.html debe declarar el preload del JSON del hero').not.toBeNull();

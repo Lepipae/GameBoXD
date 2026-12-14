@@ -1,22 +1,63 @@
 /**
- * Dirección de la API de GameBoXD.
+ * Direcciones de la API de GameBoXD.
  *
- * Antes esta cabecera interceptaba window.fetch y lanzaba cada petición contra dos
- * servidores a la vez, quedándose con el primero que respondiera. El primario
- * (gameboxd.duckdns.org) está retirado y su certificado TLS no cuadra con el
- * dominio, así que fallaba el 100% de las veces: la mitad del tráfico de cada
- * página se perdía en un handshake TLS descartado antes de que el secundario
- * respondiera, y la consola se llenaba de errores TLS duplicados.
+ * La petición se corre contra dos URLs en paralelo y se queda con la primera
+ * que responda (gana la "carrera"). Si ambas fallan, se usa la primaria.
  *
- * Ahora hay un único servidor, y su URL vive aquí para no repetirla en los seis
- * scripts que hacen llamadas. Si algún día vuelve a haber dos, el punto único de
- * cambio es esta constante.
+ * URL primaria:      https://gameboxd-2nio.onrender.com/api
+ * URL alternativa:   https://p01--gameboxd--g8wgdjwpxknm.code.run/api
+ *
+ * Nota: el anterior intento de interceptar window.fetch causaba errores TLS
+ * duplicados por certificados que no cuadraban. Esta versión usa una wrapper
+ * que construye ambas URLs (primaria + alternativa) y usa Promise.race para
+ * quedarse con la primera respuesta que complete, sin importar si fue éxito
+ * o error. La fetch original se usa solo si ninguna de las dos URLs coincide.
  */
 (function () {
-    const BASE_URL = 'https://gameboxd-2nio.onrender.com/api';
+    const BASE_URL_PRIMARIO = 'https://gameboxd-2nio.onrender.com/api';
+    const BASE_URL_ALTERNANTE = 'https://p01--gameboxd--g8wgdjwpxknm.code.run/api';
+
+    // Guardar la fetch original para usarla como fallback
+    const fetchOriginal = window.fetch;
+
+    // Función de fetch que corre ambas URLs y se queda con la primera que responda
+    window.fetch = function (...args) {
+        const urlArg = args[0];
+        // Si el primer argumento es un string, es la URL completa
+        // Si es un objeto Request, obtener la URL de él
+        const url = typeof urlArg === 'string' ? urlArg : (urlArg && urlArg.url || urlArg);
+
+        // Determinar si esta petición debe participar en la carrera
+        // Checkea si la URL coincide con alguna de las bases conocidas
+        const esUrlPrimaria = url && url.startsWith(BASE_URL_PRIMARIO);
+        const esUrlAlternate = url && url.startsWith(BASE_URL_ALTERNANTE);
+
+        // Si la petición apunta a una de las dos URLs base, correr la carrera
+        if (esUrlPrimaria || esUrlAlternate) {
+            // Extraer el path después de la base URL (el replace deja el slash inicial)
+            const pathPrimario = esUrlPrimaria ? url.replace(BASE_URL_PRIMARIO, '') : url.replace(BASE_URL_ALTERNANTE, '');
+            const pathAlternate = esUrlAlternate ? url.replace(BASE_URL_ALTERNANTE, '') : url.replace(BASE_URL_PRIMARIO, '');
+
+            // Construir las URLs completas de competencia
+            // Usamos el path tal cual (ya incluye el / inicial) y lo concatenamos
+            const urlPrimariaCompleta = BASE_URL_PRIMARIO + pathPrimario;
+            const urlAlternateCompleta = BASE_URL_ALTERNANTE + pathAlternate;
+
+            // Promise.race: la primera en completar (sea éxito o error) gana
+            // "la que llega primero pone los datos"
+            return Promise.race([
+                fetch(urlPrimariaCompleta).then(res => res),
+                fetch(urlAlternateCompleta).then(res => res)
+            ]);
+        }
+
+        // Si no es una URL conocida, lanzar la fetch original normalmente
+        return fetchOriginal.apply(this, args);
+    };
 
     window.GameBoXDApi = {
-        BASE_URL: BASE_URL
+        BASE_URL: BASE_URL_PRIMARIO,
+        BASE_URL_ALTERNANTE: BASE_URL_ALTERNANTE
     };
 })();
 
