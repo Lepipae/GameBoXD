@@ -18,41 +18,48 @@
     const BASE_URL_ALTERNANTE = 'https://p01--gameboxd--g8wgdjwpxknm.code.run/api';
 
     // Guardar la fetch original para usarla como fallback
-    const fetchOriginal = window.fetch;
+    const fetchOriginal = window.fetch.bind(window);
 
     // Función de fetch que corre ambas URLs y se queda con la primera que responda
     window.fetch = function (...args) {
         const urlArg = args[0];
         // Si el primer argumento es un string, es la URL completa
         // Si es un objeto Request, obtener la URL de él
-        const url = typeof urlArg === 'string' ? urlArg : (urlArg && urlArg.url || urlArg);
+        const url = typeof urlArg === 'string' ? urlArg : (urlArg && urlArg.url) || '';
 
         // Determinar si esta petición debe participar en la carrera
         // Checkea si la URL coincide con alguna de las bases conocidas
-        const esUrlPrimaria = url && url.startsWith(BASE_URL_PRIMARIO);
-        const esUrlAlternate = url && url.startsWith(BASE_URL_ALTERNANTE);
+        const esUrlPrimaria = typeof url === 'string' && url.startsWith(BASE_URL_PRIMARIO);
+        const esUrlAlternate = typeof url === 'string' && url.startsWith(BASE_URL_ALTERNANTE);
 
         // Si la petición apunta a una de las dos URLs base, correr la carrera
         if (esUrlPrimaria || esUrlAlternate) {
             // Extraer el path después de la base URL (el replace deja el slash inicial)
-            const pathPrimario = esUrlPrimaria ? url.replace(BASE_URL_PRIMARIO, '') : url.replace(BASE_URL_ALTERNANTE, '');
-            const pathAlternate = esUrlAlternate ? url.replace(BASE_URL_ALTERNANTE, '') : url.replace(BASE_URL_PRIMARIO, '');
+            const path = esUrlPrimaria ? url.slice(BASE_URL_PRIMARIO.length) : url.slice(BASE_URL_ALTERNANTE.length);
 
             // Construir las URLs completas de competencia
-            // Usamos el path tal cual (ya incluye el / inicial) y lo concatenamos
-            const urlPrimariaCompleta = BASE_URL_PRIMARIO + pathPrimario;
-            const urlAlternateCompleta = BASE_URL_ALTERNANTE + pathAlternate;
+            const urlPrimariaCompleta = BASE_URL_PRIMARIO + path;
+            const urlAlternateCompleta = BASE_URL_ALTERNANTE + path;
 
-            // Promise.race: la primera en completar (sea éxito o error) gana
-            // "la que llega primero pone los datos"
-            return Promise.race([
-                fetch(urlPrimariaCompleta).then(res => res),
-                fetch(urlAlternateCompleta).then(res => res)
+            // Usar la fetch original para evitar recursión infinita.
+            // Promise.any: la primera respuesta exitosa gana; un fallo rápido no
+            // tapa una respuesta más lenta que sí llega. Solo falla si ambas fallan.
+            const pedir = (urlDestino) => {
+                if (typeof urlArg === 'string') {
+                    return fetchOriginal(urlDestino, args[1]);
+                }
+                // Request: reconstruir conservando método, cabeceras y cuerpo.
+                return fetchOriginal(new Request(urlDestino, urlArg));
+            };
+
+            return Promise.any([
+                pedir(urlPrimariaCompleta),
+                pedir(urlAlternateCompleta)
             ]);
         }
 
         // Si no es una URL conocida, lanzar la fetch original normalmente
-        return fetchOriginal.apply(this, args);
+        return fetchOriginal.apply(window, args);
     };
 
     window.GameBoXDApi = {
