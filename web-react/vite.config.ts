@@ -1,16 +1,38 @@
+import { copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // El proxy solo se usa en `npm run dev`. Por defecto apunta al backend local
   // de Spring Boot; se puede cambiar con VITE_DEV_PROXY_TARGET en .env.local.
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const proxyTarget = env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:8080';
+  let outDir = resolve(process.cwd(), 'dist');
+  // GitHub Pages sirve el proyecto en /GameBoXD/. El build y `vite preview`
+  // (modo production) usan esa base; desarrollo y tests usan la raíz.
+  const pagesBase = command === 'build' || mode === 'production';
 
   return {
-    plugins: [react(), tailwindcss()],
+    base: pagesBase ? '/GameBoXD/' : '/',
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'gameboxd-pages-spa-fallback',
+        apply: 'build',
+        configResolved(config) {
+          outDir = resolve(config.root, config.build.outDir);
+        },
+        closeBundle() {
+          // GitHub Pages devuelve 404.html en rutas profundas; copiar la SPA
+          // permite que BrowserRouter resuelva /GameBoXD/juego/2 o /miLista.
+          copyFileSync(resolve(outDir, 'index.html'), resolve(outDir, '404.html'));
+        },
+      },
+    ],
     server: {
       host: '127.0.0.1',
       port: 5173,
