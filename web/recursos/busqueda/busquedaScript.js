@@ -29,6 +29,10 @@ let ultimaBusqueda = { query: '', tag: '', dev: '', devName: '' };
 // Total de coincidencias según el backend (null mientras no lo diga).
 let totalResultados = null;
 
+// true cuando el backend ya filtró y paginó los resultados (no hay que
+// re-filtrar en cliente, sobre todo con búsqueda por relevancia).
+let respuestaPaginada = false;
+
 let cargando = false;
 
 const { tieneUrlImagen, aplicarImagenResponsiva } = window.GameBoXDImagenes;
@@ -58,6 +62,7 @@ export function inicializarBusqueda() {
     page = 0;
     cacheJuegos = [];
     totalPages = 1;
+    respuestaPaginada = false;
     ultimaBusqueda = { query, tag, dev, devName };
 
     // Elementos del DOM
@@ -91,9 +96,12 @@ export function inicializarBusqueda() {
     }
 
     // Botón "Cargar más": solicita la página siguiente y la añade a la cuadrícula.
+    // Se usan los parámetros de la última búsqueda, no los de la URL inicial:
+    // tras una búsqueda interactiva la URL cambia pero este listener no se recrea.
     if (btnMas) {
         btnMas.addEventListener('click', () => {
-            cargarMas(query, tag, dev, devName);
+            const { query: q, tag: t, dev: d, devName: dn } = ultimaBusqueda;
+            cargarMas(q, t, d, dn);
         });
     }
 
@@ -152,6 +160,7 @@ export async function cargarYFiltrarJuegos(query, tag, dev, devName, pagina = pa
         cacheJuegos = [];
         totalPages = 1;
         totalResultados = null;
+        respuestaPaginada = false;
     }
 
     if (cargando) {
@@ -204,7 +213,12 @@ export async function cargarYFiltrarJuegos(query, tag, dev, devName, pagina = pa
                 // Backend con paginación real: `datos` ya es el segmento de
                 // esta página; el total viene en la cabecera.
                 juegosPagina = datos;
-                totalPages = Math.ceil(parseInt(cabeceraTotal, 10) / size) || 1;
+                const totalCabecera = parseInt(cabeceraTotal, 10);
+                totalPages = Math.ceil(totalCabecera / size) || 1;
+                if (!Number.isNaN(totalCabecera)) {
+                    totalResultados = totalCabecera;
+                }
+                respuestaPaginada = true;
             } else {
                 // Backend sin paginación todavía: devuelve el catálogo completo.
                 // El frontend se queda con el segmento de esta página y calcula
@@ -212,6 +226,7 @@ export async function cargarYFiltrarJuegos(query, tag, dev, devName, pagina = pa
                 const desde = page * size;
                 juegosPagina = datos.slice(desde, desde + size);
                 totalPages = Math.ceil(datos.length / size) || 1;
+                respuestaPaginada = false;
             }
         } else {
             // Respuesta paginada del backend: { content, totalElements, totalPages }.
@@ -220,6 +235,7 @@ export async function cargarYFiltrarJuegos(query, tag, dev, devName, pagina = pa
             if (typeof datos.totalElements === 'number') {
                 totalResultados = datos.totalElements;
             }
+            respuestaPaginada = true;
         }
 
         // Filtrar juegos inválidos (sin nombre o imagen) antes de acumularlos.
@@ -290,7 +306,12 @@ export function filtrarYRenderizar(query, tag, dev, devName) {
 
     let juegosFiltrados = [];
 
-    if (dev) {
+    if (respuestaPaginada) {
+        // El backend ya filtró y ordenó por relevancia: no se re-filtra en el
+        // cliente porque un resultado válido (varias palabras, orden por score)
+        // puede no contener la consulta literal.
+        juegosFiltrados = cacheJuegos;
+    } else if (dev) {
         const devIdInt = parseInt(dev);
         juegosFiltrados = cacheJuegos.filter(juego =>
             parseInt(juego.idDesarrolladora) === devIdInt
@@ -449,7 +470,7 @@ export function crearVistaSinResultados(query) {
  * @returns {string} Cadena de texto sanitizada.
  */
 export function escapeHTML(str) {
-    return str
+    return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')

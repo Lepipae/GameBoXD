@@ -277,7 +277,7 @@ function inicializarSesion() {
             if (userAvatar && avatarPlaceholder) {
                 userAvatar.style.display = 'none';
                 avatarPlaceholder.style.display = 'flex';
-                avatarPlaceholder.textContent = user.nombre[0].toUpperCase();
+                avatarPlaceholder.textContent = String(user.nombre || 'U').trim().charAt(0).toUpperCase() || 'U';
             }
 
             // Cargar colección del usuario
@@ -297,6 +297,73 @@ function inicializarSesion() {
             showToast('¡Sesión cerrada correctamente!', 'success');
             setTimeout(() => location.reload(), 800);
         });
+    }
+
+    // Configurar borrado de la propia cuenta
+    const btnDeleteAccount = document.getElementById('btn-delete-account');
+    if (btnDeleteAccount) {
+        btnDeleteAccount.addEventListener('click', async () => {
+            const confirmar = confirm(
+                '¿Seguro que quieres eliminar tu cuenta? Se borrarán también todos los juegos de tu lista y esta acción no se puede deshacer.'
+            );
+            if (!confirmar) return;
+
+            btnDeleteAccount.disabled = true;
+            const resultado = await eliminarCuenta();
+            if (resultado === 'deleted') {
+                showToast('¡Cuenta eliminada correctamente!', 'success');
+                setTimeout(() => { window.location.href = 'index.html'; }, 1200);
+            } else if (resultado === 'session-expired') {
+                showToast('Tu sesión ha caducado. Inicia sesión de nuevo.', 'error');
+                setTimeout(() => { window.location.href = 'login.html'; }, 1200);
+            } else {
+                showToast('No se pudo eliminar la cuenta. Inténtalo de nuevo.', 'error');
+                btnDeleteAccount.disabled = false;
+            }
+        });
+    }
+}
+
+/**
+ * Elimina la cuenta del usuario autenticado en la API y limpia la sesión.
+ *
+ * @returns {Promise<'deleted'|'session-expired'|'error'>} Resultado de la operación.
+ */
+export async function eliminarCuenta() {
+    const token = getToken();
+    if (!token) {
+        clearSession();
+        return 'session-expired';
+    }
+
+    try {
+        const response = await fetch(`${GameBoXDApi.BASE_URL}/usuarios/me`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` },
+        });
+
+        if (response.ok || response.status === 404) {
+            clearSession();
+            return 'deleted';
+        }
+        if (response.status === 401) {
+            clearSession();
+            return 'session-expired';
+        }
+
+        if (window.GameBoXDErrores && typeof window.GameBoXDErrores.mensajeError === 'function') {
+            const mensaje = await window.GameBoXDErrores.mensajeError(
+                response,
+                'No se pudo eliminar la cuenta'
+            );
+            console.error('Error eliminando cuenta:', mensaje);
+        } else {
+            console.error('Error eliminando cuenta:', response.status);
+        }
+        return 'error';
+    } catch (error) {
+        console.error('Error eliminando cuenta:', error);
+        return 'error';
     }
 }
 
@@ -603,7 +670,7 @@ export function renderizarEntradaJuego(entrada, juego, container) {
             <div class="user-log-stats">
               <div class="stat-item">
                 <span class="stat-label">Mi Nota</span>
-                <span class="stat-value score">★ ${entrada.nota.toFixed(1)}/10</span>
+                <span class="stat-value score">★ ${Number(entrada.nota ?? 0).toFixed(1)}/10</span>
               </div>
               <div class="stat-item">
                 <span class="stat-label">Horas de Juego</span>
@@ -713,8 +780,10 @@ window.abrirModalEdicion = function (miId) {
     // Nota / Slider
     const ratingInput = document.getElementById('edit-rating-input');
     const ratingValue = document.getElementById('rating-slider-value');
-    ratingInput.value = entrada.nota;
-    ratingValue.textContent = `★ ${entrada.nota.toFixed(1)}/10`;
+    const notaEntrada = Number(entrada.nota ?? 0);
+    const notaSegura = Number.isFinite(notaEntrada) ? notaEntrada : 0;
+    ratingInput.value = notaSegura;
+    ratingValue.textContent = `★ ${notaSegura.toFixed(1)}/10`;
 
     // Horas
     document.getElementById('edit-hours-input').value = entrada.horasJugadas;

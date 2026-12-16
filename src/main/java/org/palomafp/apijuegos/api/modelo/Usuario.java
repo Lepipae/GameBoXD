@@ -5,8 +5,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.palomafp.apijuegos.api.modelo.enums.Rol;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.mapping.Document;
+
+import java.time.Instant;
 
 /**
  * Clase que representa a un usuario del sistema
@@ -42,6 +46,16 @@ public class Usuario {
 
     @NotNull
     private Rol rol;
+
+    /** Fecha de creacion (auditoria de Spring Data MongoDB). */
+    @CreatedDate
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant creadoEn;
+
+    /** Fecha de la ultima modificacion (auditoria de Spring Data MongoDB). */
+    @LastModifiedDate
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant actualizadoEn;
 
     /**
      * Constructor por defecto
@@ -171,5 +185,37 @@ public class Usuario {
      */
     public void setRol(Rol rol) {
         this.rol = rol;
+    }
+
+    /**
+     * Obtiene la fecha de creacion del usuario
+     * @return Fecha de creacion
+     */
+    public Instant getCreadoEn() {
+        return creadoEn;
+    }
+
+    /**
+     * Establece la fecha de creacion del usuario
+     * @param creadoEn Fecha de creacion
+     */
+    public void setCreadoEn(Instant creadoEn) {
+        this.creadoEn = creadoEn;
+    }
+
+    /**
+     * Obtiene la fecha de la ultima modificacion
+     * @return Fecha de modificacion
+     */
+    public Instant getActualizadoEn() {
+        return actualizadoEn;
+    }
+
+    /**
+     * Establece la fecha de la ultima modificacion
+     * @param actualizadoEn Fecha de modificacion
+     */
+    public void setActualizadoEn(Instant actualizadoEn) {
+        this.actualizadoEn = actualizadoEn;
     }
 }

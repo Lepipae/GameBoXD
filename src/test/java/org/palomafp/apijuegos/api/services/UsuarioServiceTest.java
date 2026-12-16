@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Usuario;
+import org.palomafp.apijuegos.api.modelo.enums.Rol;
 import org.palomafp.apijuegos.api.repositories.UsuarioRepo;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -15,6 +17,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 class UsuarioServiceTest {
@@ -202,5 +205,65 @@ class UsuarioServiceTest {
         
         verify(passwordEncoder).encode("12345678");
         assertEquals("$2a$10$encodedPasswordHash", nuevo.getContrasenia());
+    }
+
+    @Test
+    void guardarUsuarioConHashBcrypt2bNoLoReencripta() {
+        Usuario nuevo = new Usuario();
+        nuevo.setNombre("Hash2b");
+        nuevo.setContrasenia("$2b$10$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234");
+
+        when(usuarioRepo.encontrarUltimoId()).thenReturn(null);
+        when(usuarioRepo.findByNombre("Hash2b")).thenReturn(null);
+        when(usuarioRepo.save(any(Usuario.class))).thenReturn(nuevo);
+
+        usuarioService.guardar(nuevo);
+
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void actualizarUsuarioConservaRolYMiIdGuardados() {
+        Usuario guardado = new Usuario();
+        guardado.setId("1");
+        guardado.setNombre("Ana");
+        guardado.setRol(Rol.administrador);
+        guardado.setMiId(5);
+
+        Usuario entrante = new Usuario();
+        entrante.setId("1");
+        entrante.setNombre("Ana");
+        entrante.setRol(Rol.usuarioNormal);
+        entrante.setMiId(0);
+
+        when(usuarioRepo.findById("1")).thenReturn(Optional.of(guardado));
+        when(usuarioRepo.findByNombre("Ana")).thenReturn(guardado);
+        when(usuarioRepo.save(any(Usuario.class))).thenReturn(entrante);
+
+        usuarioService.guardar(entrante);
+
+        assertEquals(Rol.administrador, entrante.getRol());
+        assertEquals(5, entrante.getMiId());
+    }
+
+    @Test
+    void borrarCuentaBorraUsuarioYSusEntradas() {
+        Usuario u = new Usuario();
+        u.setMiId(3);
+        when(usuarioRepo.findByMiId(3)).thenReturn(u);
+
+        usuarioService.borrarCuenta(3);
+
+        verify(entradaListaService, times(1)).borrarPorUsuario(3);
+        verify(usuarioRepo, times(1)).deleteByMiId(3);
+    }
+
+    @Test
+    void borrarCuentaInexistenteLanzaRecursoNoEncontrado() {
+        when(usuarioRepo.findByMiId(99)).thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class, () -> usuarioService.borrarCuenta(99));
+        verify(entradaListaService, never()).borrarPorUsuario(anyInt());
+        verify(usuarioRepo, never()).deleteByMiId(anyInt());
     }
 }

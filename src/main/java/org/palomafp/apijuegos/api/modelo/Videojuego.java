@@ -1,10 +1,15 @@
 package org.palomafp.apijuegos.api.modelo;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -19,6 +24,7 @@ public class Videojuego {
     private Long miId;
     @NotBlank
     @Size(max = 100)
+    @TextIndexed(weight = 3)
     private String nombre;
     @Size(max = 5000)
     private String descripcion;
@@ -26,7 +32,18 @@ public class Videojuego {
     private String urlImagen;
     private double notaMedia;
     private int idDesarrolladora;
+    @TextIndexed(weight = 1)
     private List<String> tags;
+
+    /** Fecha de creacion (auditoria de Spring Data MongoDB). */
+    @CreatedDate
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant creadoEn;
+
+    /** Fecha de la ultima modificacion (auditoria de Spring Data MongoDB). */
+    @LastModifiedDate
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant actualizadoEn;
 
     /**
      * Constructor por defecto
@@ -185,5 +202,37 @@ public class Videojuego {
      */
     public void setTags(List<String> tags) {
         this.tags = tags;
+    }
+
+    /**
+     * Obtiene la fecha de creacion del videojuego
+     * @return Fecha de creacion
+     */
+    public Instant getCreadoEn() {
+        return creadoEn;
+    }
+
+    /**
+     * Establece la fecha de creacion del videojuego
+     * @param creadoEn Fecha de creacion
+     */
+    public void setCreadoEn(Instant creadoEn) {
+        this.creadoEn = creadoEn;
+    }
+
+    /**
+     * Obtiene la fecha de la ultima modificacion
+     * @return Fecha de modificacion
+     */
+    public Instant getActualizadoEn() {
+        return actualizadoEn;
+    }
+
+    /**
+     * Establece la fecha de la ultima modificacion
+     * @param actualizadoEn Fecha de modificacion
+     */
+    public void setActualizadoEn(Instant actualizadoEn) {
+        this.actualizadoEn = actualizadoEn;
     }
 }

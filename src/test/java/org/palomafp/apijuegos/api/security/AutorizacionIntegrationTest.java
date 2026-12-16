@@ -169,6 +169,13 @@ class AutorizacionIntegrationTest {
     }
 
     @Test
+    @DisplayName("Anonimo NO puede borrar su cuenta")
+    void anonimoNoBorraSuCuenta() throws Exception {
+        mockMvc.perform(delete("/api/usuarios/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("Un usuario normal puede crear un juego")
     void usuarioNormalCreaVideojuego() throws Exception {
         var token = tokenPara("normal", MI_ID_PROPIO, Rol.usuarioNormal);

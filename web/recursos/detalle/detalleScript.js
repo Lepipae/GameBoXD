@@ -72,7 +72,7 @@ function obtenerIdDeUrl() {
  * @param {string} idJuego - El ID del videojuego a cargar.
  */
 export function cargarFicha(idJuego) {
-    const API_URL = `${GameBoXDApi.BASE_URL}/ficha/${idJuego}`;
+    const API_URL = `${GameBoXDApi.BASE_URL}/ficha/${encodeURIComponent(idJuego)}`;
 
     return fetch(API_URL)
         .then(response => {
@@ -208,14 +208,17 @@ function renderizarValoracion(notaMedia) {
     const ratingContainer = document.getElementById('game-rating');
     ratingContainer.innerHTML = ''; // Limpiar valoración previa
     
+    const nota = Number(notaMedia);
+    const notaSegura = Number.isFinite(nota) ? nota : 0;
+
     const ratingNumber = document.createElement('div');
     ratingNumber.className = 'rating-number';
-    ratingNumber.textContent = notaMedia.toFixed(1);
+    ratingNumber.textContent = notaSegura.toFixed(1);
     
     const starsContainer = document.createElement('div');
     starsContainer.className = 'rating-stars';
     
-    const starsOutOf5 = notaMedia / 2;
+    const starsOutOf5 = notaSegura / 2;
     for (let i = 1; i <= 5; i++) {
         const star = document.createElement('div');
         star.className = 'star';
@@ -273,7 +276,8 @@ export function renderizarResenyas(resenyas) {
                 
                 const rating = document.createElement('div');
                 rating.className = 'review-rating';
-                rating.textContent = r.nota.toFixed(1);
+                const notaResenya = Number(r.nota);
+                rating.textContent = (Number.isFinite(notaResenya) ? notaResenya : 0).toFixed(1);
                 
                 const content = document.createElement('div');
                 content.className = 'review-content';
@@ -434,7 +438,7 @@ export function verificarSesionYConfigurarBoton(idJuego) {
 
     // Intentar obtener el usuario de la sesión en caché local para máxima rapidez
     const userProfile = getCurrentUser();
-    if (userProfile && userProfile.miId) {
+    if (userProfile && userProfile.miId != null) {
         idUsuarioLogueado = userProfile.miId;
         comprobarJuegoEnLista(idJuego, idUsuarioLogueado, token);
         return;

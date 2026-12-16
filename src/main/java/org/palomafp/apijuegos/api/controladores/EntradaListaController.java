@@ -1,5 +1,6 @@
 package org.palomafp.apijuegos.api.controladores;
 
+import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.EntradaLista;
 import org.palomafp.apijuegos.api.modelo.dto.ListaCompleta;
 import org.palomafp.apijuegos.api.security.Autorizacion;
@@ -109,6 +110,9 @@ public class EntradaListaController {
     @GetMapping("/id/{id}")
     public EntradaLista findById(@PathVariable("id") long id, Authentication auth) {
         var entrada = entradaListaService.findById(id);
+        if (entrada == null) {
+            throw new RecursoNoEncontradoException("No existe ninguna entrada con el id " + id);
+        }
         if (!autorizacion.puedeEditarEntrada(entrada, auth)) {
             throw new AccessDeniedException("Esa entrada no pertenece a tu lista");
         }
@@ -127,6 +131,9 @@ public class EntradaListaController {
     @DeleteMapping("/{miId}")
     public void borrarEntrada(@PathVariable("miId") int id, Authentication auth) {
         var entrada = entradaListaService.findById(id);
+        if (entrada == null) {
+            throw new RecursoNoEncontradoException("No existe ninguna entrada con el id " + id);
+        }
         if (!autorizacion.puedeEditarEntrada(entrada, auth)) {
             throw new AccessDeniedException("Esa entrada no pertenece a tu lista");
         }

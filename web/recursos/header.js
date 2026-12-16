@@ -118,7 +118,7 @@ function verificarSesionHeader() {
     // 2. Configurar el comportamiento de clic en "Ver todos los juegos"
     if (btnTodosJuegos) {
         btnTodosJuegos.addEventListener('click', () => {
-            window.location.href = 'busqueda.html?q';
+            window.location.href = 'busqueda.html';
         });
     }
 }

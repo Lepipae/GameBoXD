@@ -169,9 +169,6 @@ function renderizarRecomendaciones(recomendaciones) {
 function mostrarErrorConPistachos(error) {
     console.error('Error fetching video games:', error);
 
-    // Mostrar la alerta
-    alert('enciende la api tontito');
-
     // Crear un fondo oscuro para resaltar la imagen
     const errorOverlay = document.createElement('div');
     errorOverlay.style.position = 'fixed';
@@ -188,6 +185,7 @@ function mostrarErrorConPistachos(error) {
     // Crear y añadir la imagen
     const errorImg = document.createElement('img');
     errorImg.src = 'recursos/img/error-pistachos.svg';
+    errorImg.alt = 'Error de conexión con la API';
     errorImg.style.maxWidth = '90%';
     errorImg.style.maxHeight = '90%';
     errorImg.style.borderRadius = '20px';

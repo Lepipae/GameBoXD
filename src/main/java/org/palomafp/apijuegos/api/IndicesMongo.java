@@ -7,6 +7,8 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.mongodb.core.index.IndexDefinition;
+import org.springframework.data.mongodb.core.index.TextIndexDefinition;
 import org.springframework.stereotype.Component;
 
 import static org.springframework.data.domain.Sort.Direction.ASC;
@@ -76,6 +78,16 @@ public class IndicesMongo implements ApplicationRunner {
         // Filtro por etiqueta y por desarrolladora (busqueda.html).
         creados += crear(COLECCION_VIDEOJUEGOS, "tags_1", indice(ASC, "tags"));
         creados += crear(COLECCION_VIDEOJUEGOS, "idDesarrolladora_1", indice(ASC, "idDesarrolladora"));
+        // Búsqueda libre por título/tags: índice de texto con el título
+        // ponderado por encima de las etiquetas, para resolver las consultas
+        // con $text y ordenar por relevancia sin $regex.
+        TextIndexDefinition indiceTexto = TextIndexDefinition.builder()
+                .named("texto_nombre_tags")
+                .onField("nombre", 3f)
+                .onField("tags", 1f)
+                .withDefaultLanguage("spanish")
+                .build();
+        creados += crear(COLECCION_VIDEOJUEGOS, "texto_nombre_tags", indiceTexto);
 
         // --- EntradaLista ------------------------------------------------
         // La lista de un usuario y las reseñas de un juego son las dos consultas
@@ -114,7 +126,7 @@ public class IndicesMongo implements ApplicationRunner {
     }
 
     /**
-     * Crea un índice si no existe, sin propagar errores.
+     * Construye y asegura un índice simple con nombre explícito.
      *
      * @param coleccion Nombre de la colección.
      * @param nombre    Nombre del índice.
@@ -122,6 +134,19 @@ public class IndicesMongo implements ApplicationRunner {
      * @return 1 si había que crearlo, 0 si ya existía o falló.
      */
     private int crear(String coleccion, String nombre, Index indice) {
+        indice.named(nombre);
+        return crear(coleccion, nombre, (IndexDefinition) indice);
+    }
+
+    /**
+     * Crea un índice (simple o de texto) si no existe, sin propagar errores.
+     *
+     * @param coleccion Nombre de la colección.
+     * @param nombre    Nombre del índice.
+     * @param indice    Definición del índice a asegurar.
+     * @return 1 si había que crearlo, 0 si ya existía o falló.
+     */
+    private int crear(String coleccion, String nombre, IndexDefinition indice) {
         try {
             var operaciones = mongoTemplate.indexOps(coleccion);
             boolean yaExiste = operaciones.getIndexInfo().stream()
@@ -129,7 +154,6 @@ public class IndicesMongo implements ApplicationRunner {
             if (yaExiste) {
                 return 0;
             }
-            indice.named(nombre);
             operaciones.createIndex(indice);
             return 1;
         } catch (RuntimeException ex) {

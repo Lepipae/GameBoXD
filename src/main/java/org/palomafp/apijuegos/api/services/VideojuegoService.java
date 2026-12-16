@@ -12,6 +12,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.TextCriteria;
+import org.springframework.data.mongodb.core.query.TextQuery;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -170,17 +172,9 @@ public class VideojuegoService {
 
         List<Criteria> filtros = new ArrayList<>();
 
-        if (texto != null && !texto.isBlank()) {
-            // Pattern.quote evita que un texto con paréntesis o puntos se
-            // interprete como expresión regular (y que un cliente pueda colgar
-            // la consulta con un patrón costoso).
-            String patron = Pattern.quote(texto.trim());
-            filtros.add(new Criteria().orOperator(
-                    Criteria.where("nombre").regex(patron, "i"),
-                    Criteria.where("tags").regex(patron, "i")
-            ));
-        }
         if (tag != null && !tag.isBlank()) {
+            // Igualdad de etiqueta (sin distinguir mayúsculas). Sigue siendo un
+            // filtro por tag, no la búsqueda libre por título.
             filtros.add(Criteria.where("tags").regex("^" + Pattern.quote(tag.trim()) + "$", "i"));
         }
         if (idDesarrolladora != null) {
@@ -189,21 +183,47 @@ public class VideojuegoService {
 
         // Solo juegos pintables: nombre no vacío y portada que no sea el
         // marcador heredado "placeholder".
-        filtros.add(Criteria.where("nombre").ne(null).ne(""));
+        filtros.add(Criteria.where("nombre").nin(null, ""));
         filtros.add(Criteria.where("urlImagen").nin(null, "", ValidadorUrlImagen.VALOR_HEREDADO));
 
         Criteria criterios = new Criteria().andOperator(filtros.toArray(new Criteria[0]));
 
-        long total = mongoTemplate.count(new Query(criterios), Videojuego.class, COLECCION);
+        boolean hayTexto = texto != null && !texto.isBlank();
+        long total;
+        List<Videojuego> encontrados;
 
-        Query consulta = new Query(criterios).with(ORDEN_POR_ID)
-                .skip((long) pagina * tamano)
-                .limit(tamano);
-        consulta.fields().include(CAMPOS_RESUMEN);
+        if (hayTexto) {
+            // Busqueda con el indice de texto del catalogo (nombre con peso 3,
+            // tags con peso 1): MongoDB resuelve el matching y ordena por
+            // relevancia (score). Antes se usaba $regex sobre nombre, que
+            // recorre la coleccion entera y no puntua resultados.
+            TextCriteria textoCriteria = TextCriteria.forDefaultLanguage()
+                    .matching(texto.trim())
+                    .caseSensitive(false)
+                    .diacriticSensitive(false);
 
-        List<ResumenVideojuego> contenido = mongoTemplate
-                .find(consulta, Videojuego.class, COLECCION)
-                .stream()
+            TextQuery conteo = TextQuery.queryText(textoCriteria);
+            conteo.addCriteria(criterios);
+            total = mongoTemplate.count(conteo, Videojuego.class, COLECCION);
+
+            TextQuery consulta = TextQuery.queryText(textoCriteria).sortByScore();
+            consulta.addCriteria(criterios);
+            consulta.skip((long) pagina * tamano).limit(tamano);
+            consulta.fields().include(CAMPOS_RESUMEN);
+
+            encontrados = mongoTemplate.find(consulta, Videojuego.class, COLECCION);
+        } else {
+            total = mongoTemplate.count(new Query(criterios), Videojuego.class, COLECCION);
+
+            Query consulta = new Query(criterios).with(ORDEN_POR_ID)
+                    .skip((long) pagina * tamano)
+                    .limit(tamano);
+            consulta.fields().include(CAMPOS_RESUMEN);
+
+            encontrados = mongoTemplate.find(consulta, Videojuego.class, COLECCION);
+        }
+
+        List<ResumenVideojuego> contenido = encontrados.stream()
                 .map(ResumenVideojuego::de)
                 .toList();
 
@@ -240,7 +260,7 @@ public class VideojuegoService {
      */
     private List<ResumenVideojuego> muestrearJuegos(int cantidad) {
         Criteria criterios = new Criteria().andOperator(
-                Criteria.where("nombre").ne(null).ne(""),
+                Criteria.where("nombre").nin(null, ""),
                 Criteria.where("urlImagen").nin(null, "", ValidadorUrlImagen.VALOR_HEREDADO)
         );
 

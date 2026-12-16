@@ -3,10 +3,14 @@ package org.palomafp.apijuegos.api.controladores;
 import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Usuario;
 import org.palomafp.apijuegos.api.modelo.dto.UsuarioPublicoDTO;
+import org.palomafp.apijuegos.api.security.UsuarioAutenticado;
 import org.palomafp.apijuegos.api.services.UsuarioService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -124,6 +128,35 @@ public class UsuarioController {
     }
 
     /**
+     * Elimina la cuenta del usuario autenticado y sus entradas de lista.
+     *
+     * <p>Antes solo un administrador podia borrar usuarios
+     * ({@code DELETE /api/usuarios/{miId}}). Este endpoint permite al dueño
+     * borrar su propia cuenta sin conocer su id interno.</p>
+     *
+     * @param auth Autenticacion de la peticion.
+     * @return 204 si se borro la cuenta.
+     */
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> borrarMiCuenta(Authentication auth) {
+        int miId;
+        if (auth != null && auth.getPrincipal() instanceof UsuarioAutenticado autenticado) {
+            miId = autenticado.getMiId();
+        } else if (auth != null && auth.isAuthenticated()
+                && !(auth instanceof AnonymousAuthenticationToken) && auth.getName() != null) {
+            var usuario = usuarioService.obtenerPorNombre(auth.getName());
+            if (usuario == null) {
+                throw new RecursoNoEncontradoException("No existe el usuario autenticado");
+            }
+            miId = usuario.getMiId();
+        } else {
+            throw new AccessDeniedException("No hay usuario autenticado");
+        }
+        usuarioService.borrarCuenta(miId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * Metodo para eliminar un usuario de la base de datos
      * @param miId  Id interno del usuario que se quiere borrar
      */
@@ -135,11 +168,35 @@ public class UsuarioController {
 
     /**
      * Metodo para guardar un usuario en la base de datos
+     *
+     * <p>El alta es publica (registro), pero modificar una cuenta existente
+     * (cuerpo con {@code id}) exige token y solo lo puede hacer su dueño o un
+     * administrador.</p>
+     *
      * @param usuario   Objeto usuario a guardar
+     * @param auth      Autenticacion de la peticion (vacia en el registro)
      * @return          Objeto guardado
      */
     @PostMapping
-    public Usuario guardar(@Valid @RequestBody Usuario usuario) {
+    public Usuario guardar(@Valid @RequestBody Usuario usuario, Authentication auth) {
+        if (usuario.getId() != null) {
+            boolean autenticadoReal = auth != null && auth.isAuthenticated()
+                    && !(auth instanceof AnonymousAuthenticationToken);
+            if (!autenticadoReal) {
+                throw new AccessDeniedException("Debes iniciar sesion para modificar una cuenta");
+            }
+            Usuario existente = usuarioService.obtenerPorId(usuario.getId());
+            if (existente == null) {
+                throw new RecursoNoEncontradoException("No existe ningun usuario con ese id");
+            }
+            boolean esAdmin = auth.getAuthorities().stream()
+                    .anyMatch(autoridad -> "ROLE_administrador".equals(autoridad.getAuthority()));
+            boolean esPropia = auth.getPrincipal() instanceof UsuarioAutenticado autenticado
+                    && autenticado.getMiId() == existente.getMiId();
+            if (!esAdmin && !esPropia) {
+                throw new AccessDeniedException("No puedes modificar la cuenta de otro usuario");
+            }
+        }
         return usuarioService.guardar(usuario);
     }
 

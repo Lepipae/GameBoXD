@@ -224,6 +224,34 @@ class VideojuegoServiceTest {
     }
 
     @Test
+    void buscarPorTextoUsaIndiceDeTextoYOrdenaPorRelevancia() {
+        Videojuego v = new Videojuego();
+        v.setMiId(3L);
+        v.setNombre("Hollow Knight");
+        v.setUrlImagen("https://img/hk.jpg");
+        v.setTags(List.of("metroidvania"));
+
+        when(mongoTemplate.count(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(1L);
+        when(mongoTemplate.find(any(Query.class), eq(Videojuego.class), eq("Videojuegos")))
+                .thenReturn(List.of(v));
+
+        PaginaVideojuegos pagina = videojuegoService.buscar("hollow knight", null, null, 0, 24);
+
+        assertEquals(1, pagina.content().size());
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Videojuego.class), eq("Videojuegos"));
+        Query consulta = captor.getValue();
+
+        String json = consulta.getQueryObject().toJson();
+        assertTrue(json.contains("$text"), "Debe usar el indice de texto: " + json);
+        assertFalse(json.contains("$regularExpression"), "No debe usar $regex para el titulo: " + json);
+
+        String sort = consulta.getSortObject().toJson();
+        assertTrue(sort.contains("textScore"), "Debe ordenar por relevancia: " + sort);
+    }
+
+    @Test
     void recomendacionesUsaAggregationYSample() {
         Document doc = new Document("_id", "abc")
                 .append("miId", 7L)

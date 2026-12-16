@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.EntradaLista;
 import org.palomafp.apijuegos.api.security.Autorizacion;
 import org.palomafp.apijuegos.api.services.EntradaListaService;
@@ -74,6 +75,14 @@ class EntradaListaControllerTest {
     }
 
     @Test
+    void findByIdInexistenteLanzaNoEncontrado() {
+        when(entradaListaService.findById(99L)).thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> entradaListaController.findById(99L, authentication));
+    }
+
+    @Test
     void borrarEntrada() {
         EntradaLista e = new EntradaLista();
         when(entradaListaService.findById(1L)).thenReturn(e);
@@ -96,6 +105,15 @@ class EntradaListaControllerTest {
         when(autorizacion.puedeEditarEntrada(e, authentication)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> entradaListaController.borrarEntrada(1, authentication));
+        verify(entradaListaService, never()).borrarEntrada(anyInt());
+    }
+
+    @Test
+    void borrarEntradaInexistenteLanzaNoEncontrado() {
+        when(entradaListaService.findById(99L)).thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> entradaListaController.borrarEntrada(99, authentication));
         verify(entradaListaService, never()).borrarEntrada(anyInt());
     }
 

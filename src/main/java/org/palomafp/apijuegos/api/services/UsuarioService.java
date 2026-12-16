@@ -1,6 +1,7 @@
 package org.palomafp.apijuegos.api.services;
 
 import org.palomafp.apijuegos.api.excepciones.RecursoDuplicadoException;
+import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Usuario;
 import org.palomafp.apijuegos.api.modelo.dto.UsuarioPublicoDTO;
 import org.palomafp.apijuegos.api.modelo.enums.Rol;
@@ -9,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Servicio que gestiona la logica de negocio de Usuario
@@ -17,8 +19,8 @@ import java.util.List;
 @Service
 public class UsuarioService {
 
-    /** Prefijo con el que BCrypt marca sus hashes; sirve para no cifrar dos veces. */
-    private static final String PREFIJO_BCRYPT = "$2a$";
+    /** Patron de los hashes BCrypt ($2a$, $2b$ o $2y$); sirve para no cifrar dos veces. */
+    private static final Pattern HASH_BCRYPT = Pattern.compile("^\\$2[aby]\\$\\d{2}\\$");
 
     private final UsuarioRepo usuarioRepo;
     // Inyectamos el PasswordEncoder (definido en SecurityConfig) para poder encriptar contraseñas
@@ -113,8 +115,9 @@ public class UsuarioService {
      */
     public Usuario guardar(Usuario usuario) {
         // Encriptamos la contraseña del usuario antes de proceder a guardarlo.
-        // Verificamos que exista y que no esté ya encriptada (BCrypt suele empezar por "$2a$")
-        if (usuario.getContrasenia() != null && !usuario.getContrasenia().startsWith(PREFIJO_BCRYPT)) {
+        // Verificamos que exista y que no esté ya encriptada (BCrypt $2a$, $2b$ o $2y$).
+        if (usuario.getContrasenia() != null
+                && !HASH_BCRYPT.matcher(usuario.getContrasenia()).find()) {
             usuario.setContrasenia(passwordEncoder.encode(usuario.getContrasenia()));
         }
 
@@ -124,6 +127,15 @@ public class UsuarioService {
             // F-02: evita escalada de privilegios en el registro: los usuarios nuevos
             // siempre son usuarioNormal, independientemente del rol enviado por el cliente.
             usuario.setRol(Rol.usuarioNormal);
+        } else {
+            // En una actualizacion el cliente no puede cambiar el rol ni el id
+            // interno: se conservan los del usuario guardado. Antes un POST con
+            // un id existente y rol=administrador escalaba privilegios.
+            Usuario existente = usuarioRepo.findById(usuario.getId()).orElse(null);
+            if (existente != null) {
+                usuario.setRol(existente.getRol());
+                usuario.setMiId(existente.getMiId());
+            }
         }
 
         // Antes esto estaba repartido en dos ramas (nuevo / actualización) y repetía
@@ -147,5 +159,18 @@ public class UsuarioService {
     public void borrarPorMiId(int id) {
         entradaListaService.borrarPorUsuario(id);
         usuarioRepo.deleteByMiId(id);
+    }
+
+    /**
+     * Elimina la cuenta del usuario autenticado y todas sus entradas de lista.
+     *
+     * @param id Id interno del usuario.
+     * @throws RecursoNoEncontradoException si el usuario no existe.
+     */
+    public void borrarCuenta(int id) {
+        if (usuarioRepo.findByMiId(id) == null) {
+            throw new RecursoNoEncontradoException("No existe ningun usuario con el id " + id);
+        }
+        borrarPorMiId(id);
     }
 }

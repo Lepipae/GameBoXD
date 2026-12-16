@@ -251,6 +251,44 @@ html, body {
     border-color: #D63F44;
 }
 
+.profile-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.delete-account-button {
+    background: rgba(255, 90, 95, 0.12);
+    border: 1px solid #FF5A5F;
+    color: #FF5A5F;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    padding: 11px 18px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.delete-account-button:hover {
+    background: #FF5A5F;
+    border-color: #FF5A5F;
+    color: var(--ink);
+}
+
+.delete-account-button:active {
+    background: #D63F44;
+    border-color: #D63F44;
+}
+
+.delete-account-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 @media (max-width: 768px) {
     .user-profile-header {
         flex-direction: column;

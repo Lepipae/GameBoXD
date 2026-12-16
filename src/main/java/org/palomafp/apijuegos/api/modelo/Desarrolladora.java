@@ -1,9 +1,14 @@
 package org.palomafp.apijuegos.api.modelo;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.mapping.Document;
+
+import java.time.Instant;
 
 /**
  * Clase que representa a una desarrolladora de videojuegos
@@ -23,6 +28,16 @@ public class Desarrolladora {
     private String nombre;
     @Size(max = 100)
     private String pais;
+
+    /** Fecha de creacion (auditoria de Spring Data MongoDB). */
+    @CreatedDate
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant creadoEn;
+
+    /** Fecha de la ultima modificacion (auditoria de Spring Data MongoDB). */
+    @LastModifiedDate
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant actualizadoEn;
 
     /**
      * Constructor por defecto
@@ -146,5 +161,37 @@ public class Desarrolladora {
             throw new IllegalArgumentException("El pais es necesario");
         }
         this.pais = pais;
+    }
+
+    /**
+     * Obtiene la fecha de creacion de la desarrolladora
+     * @return Fecha de creacion
+     */
+    public Instant getCreadoEn() {
+        return creadoEn;
+    }
+
+    /**
+     * Establece la fecha de creacion de la desarrolladora
+     * @param creadoEn Fecha de creacion
+     */
+    public void setCreadoEn(Instant creadoEn) {
+        this.creadoEn = creadoEn;
+    }
+
+    /**
+     * Obtiene la fecha de la ultima modificacion
+     * @return Fecha de modificacion
+     */
+    public Instant getActualizadoEn() {
+        return actualizadoEn;
+    }
+
+    /**
+     * Establece la fecha de la ultima modificacion
+     * @param actualizadoEn Fecha de modificacion
+     */
+    public void setActualizadoEn(Instant actualizadoEn) {
+        this.actualizadoEn = actualizadoEn;
     }
 }

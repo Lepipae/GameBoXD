@@ -1,0 +1,82 @@
+name: CI - Tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  frontend:
+    name: Frontend (Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Ejecutar tests
+        run: npm test
+
+  backend:
+    name: Backend (JUnit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 26
+        uses: actions/setup-java@v4
+        with:
+          java-version: '26'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Make Maven Wrapper executable
+        run: chmod +x mvnw
+
+      # Los tests de integracion levantan el contexto contra MongoDB Atlas
+      # (MongoConfig lee estas variables), asi que deben existir como secretos
+      # del repositorio: MONGO_USER, MONGO_PASS, MONGO_DB y CLAVE_CIFRADO.
+      - name: Comprobar secretos de MongoDB
+        env:
+          MONGO_USER: ${{ secrets.MONGO_USER }}
+          MONGO_PASS: ${{ secrets.MONGO_PASS }}
+          CLAVE_CIFRADO: ${{ secrets.CLAVE_CIFRADO }}
+        run: |
+          if [ -z "$MONGO_USER" ] || [ -z "$MONGO_PASS" ] || [ -z "$CLAVE_CIFRADO" ]; then
+            echo "::error::Faltan secretos del repositorio: MONGO_USER, MONGO_PASS y CLAVE_CIFRADO son obligatorios para ejecutar los tests."
+            exit 1
+          fi
+
+      - name: Ejecutar tests
+        env:
+          MONGO_USER: ${{ secrets.MONGO_USER }}
+          MONGO_PASS: ${{ secrets.MONGO_PASS }}
+          MONGO_DB: ${{ secrets.MONGO_DB || 'Api' }}
+          CLAVE_CIFRADO: ${{ secrets.CLAVE_CIFRADO }}
+        run: ./mvnw -B test
+
+      - name: Subir informe de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+          if-no-files-found: ignore
