@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
 import { eliminarCuenta } from '../services/cuenta';
+import { assetUrl } from '../utils/basePath';
 import { filtrarYOrdenarRegistros, type OrdenColeccion, type RegistroColeccion } from '../utils/collection';
 import type {
   EntradaLista,
@@ -399,7 +400,7 @@ export function MyListPage() {
             <div className="collection-field">
               <label htmlFor="collection-search-input">Buscar en tu colección</label>
               <div className="collection-search-box">
-                <img src="/img/search.svg" alt="" className="collection-search-icon" />
+                <img src={assetUrl('/img/search.svg')} alt="" className="collection-search-icon" />
                 <input
                   type="search"
                   id="collection-search-input"
@@ -452,7 +453,7 @@ export function MyListPage() {
 
           {!cargando && total === 0 && (
             <div id="empty-list-message" className="empty-list-message">
-              <img src="/img/search-empty.svg" alt="Lista Vacía" className="empty-img" />
+              <img src={assetUrl('/img/search-empty.svg')} alt="Lista Vacía" className="empty-img" />
               <h3>Tu colección está vacía</h3>
               <p>
                 No has añadido videojuegos a tu lista personal todavía. ¡Regresa al inicio para

@@ -1,3 +1,5 @@
+import { assetUrl } from '../utils/basePath';
+
 interface ErrorOverlayProps {
   mensaje?: string;
   onReintentar?: () => void;
@@ -13,7 +15,7 @@ export function ErrorOverlay({ mensaje, onReintentar, simple = false }: ErrorOve
       role="alert"
     >
       <img
-        src="/img/error-pistachos.svg"
+        src={assetUrl('/img/error-pistachos.svg')}
         alt="Error de conexión con la API"
         className="error-pistachos-img"
       />

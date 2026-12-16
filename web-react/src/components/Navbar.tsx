@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { saveReturnUrl } from '../services/redirect';
+import { assetUrl } from '../utils/basePath';
 
 interface NavbarProps {
   /** 'standard' = cabecera con sesión; 'login' = Volver + título; 'insert' = Volver al inicio */
@@ -49,7 +50,7 @@ export function Navbar({ variant = 'standard', title }: NavbarProps) {
         </div>
         <div className="header-right">
           <Link to="/" aria-label="Ir al inicio">
-            <img src="/img/logo-gameboxd.svg" alt="GameBoXD Logo" className="logo" />
+            <img src={assetUrl('/img/logo-gameboxd.svg')} alt="GameBoXD Logo" className="logo" />
           </Link>
         </div>
       </header>
@@ -68,7 +69,7 @@ export function Navbar({ variant = 'standard', title }: NavbarProps) {
             if (!isAuthenticated) guardarRetorno();
           }}
         >
-          <img src="/img/user.svg" alt="" />
+          <img src={assetUrl('/img/user.svg')} alt="" />
         </Link>
 
         {!isAuthenticated && (
@@ -130,7 +131,7 @@ export function Navbar({ variant = 'standard', title }: NavbarProps) {
 
       <div className="header-right">
         <Link to="/" aria-label="Ir al inicio">
-          <img src="/img/logo-gameboxd.svg" alt="GameBoXD Logo" className="logo" />
+          <img src={assetUrl('/img/logo-gameboxd.svg')} alt="GameBoXD Logo" className="logo" />
         </Link>
       </div>
     </header>

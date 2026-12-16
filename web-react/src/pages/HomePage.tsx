@@ -5,6 +5,7 @@ import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { ErrorOverlay } from '../components/ErrorOverlay';
 import { apiFetch } from '../services/api';
+import { assetUrl } from '../utils/basePath';
 import type { ResumenVideojuego } from '../types/api';
 
 export function HomePage() {
@@ -81,7 +82,7 @@ export function HomePage() {
               aria-label="Buscar"
               onClick={buscar}
             >
-              <img src="/img/search.svg" alt="" />
+              <img src={assetUrl('/img/search.svg')} alt="" />
             </button>
             <input
               type="text"
@@ -106,7 +107,7 @@ export function HomePage() {
             </h2>
           </div>
           <div className="hero-middle">
-            <img src="/img/flecha.svg" alt="Siguiente" className="hero-arrows" />
+            <img src={assetUrl('/img/flecha.svg')} alt="Siguiente" className="hero-arrows" />
           </div>
 
           <div className="hero-right" id="hero-right" hidden={!hero}>

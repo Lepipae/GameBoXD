@@ -12,7 +12,7 @@ videojuegos (inspirada en Letterboxd/Backloggd).
 - **Backend**: API REST en Java/Spring Boot + MongoDB + JWT.
 - **Frontend React**: SPA en `web-react/` (React + TypeScript + Vite + Tailwind CSS + React Router). Es el frontend nuevo.
 - **Frontend estático**: páginas HTML/CSS/JS originales en `web/` (sin bundler). Se conserva como referencia funcional y visual.
-- **Despliegue**: Docker + Render (backend) y GitHub Pages (publica `web/`), vía GitHub Actions. `web-react/` aún no tiene flujo de despliegue.
+- **Despliegue**: Docker + Render (backend) y GitHub Pages (publica `web-react/dist`), vía GitHub Actions.
 
 ## 2. Stack tecnológico real
 
@@ -55,7 +55,7 @@ GameBoXD/
 │   │   ├── index.css                           # Tokens @theme, @font-face Inter e imports
 │   │   └── App.tsx, main.tsx
 │   ├── .env.example                            # Variables de desarrollo documentadas
-│   ├── vite.config.ts                          # Proxy /api y configuración de Vitest
+│   ├── vite.config.ts                          # Proxy /api, base /GameBoXD/, fallback 404.html y Vitest
 │   └── package.json
 └── .github/workflows/              # CI/CD
 ```
@@ -104,6 +104,7 @@ Flujo de desarrollo con proxy de Vite:
 - El backend local debe estar arrancado antes de cargar datos. `CorsConfig.java` solo permite los orígenes de `web/` (`localhost/127.0.0.1:3000` y `:5500`, GitHub Pages y Render), no `:5173`; por eso en desarrollo se usa el proxy.
 - `VITE_API_URL` (absoluta) desactiva el proxy de desarrollo y fija la API también en `npm run build`; `VITE_API_URL_ALT` define la URL alternativa para lecturas. Sin variables, el build de producción mantiene las URLs públicas de Render y code.run.
 - El proxy es solo de desarrollo (`npm run dev`); el build (`npm run build`) no lo usa.
+- `npm run build` genera `web-react/dist` con base `/GameBoXD/` y copia `index.html` a `404.html` para las rutas profundas de GitHub Pages. En desarrollo y tests la base es `/`.
 
 ### Docker
 ```bash
@@ -180,6 +181,7 @@ VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080
 - **Fidelidad visual**: los tokens reales están en `@theme` de `src/index.css` (extraídos de `web/recursos/style.css`) y los estilos por página en `src/styles/`. Prohibidos los colores genéricos de Tailwind (`slate-*`, `zinc-*`, `blue-*`...) que no existan en el diseño original.
 - Conservar DOM semántico, clases, IDs, atributos ARIA, foco visible y textos de `web/`. Botones solo-icono con `aria-label`; toda `<img>` con `alt`; `#toast-container` con `aria-live="polite"`.
 - Usar `GameImage`/servicios de imágenes para la cadena optimizada → original → `/img/placeholder-game.svg`. Los assets propios viven en `public/img/` y `public/fuentes/`.
+- En JSX, construir las URLs de assets de `public/` con `assetUrl()` (`src/utils/basePath.ts`), nunca con `/img/...` directo: el build de GitHub Pages sirve la app bajo `/GameBoXD/`. Las rutas de retorno usan `stripBasePath()` para no duplicar esa base.
 - No modificar el backend (`src/`, `pom.xml`, `Dockerfile`, `.github/`) desde cambios del frontend. No borrar `web/` mientras siga siendo la referencia.
 
 ## 7. Tests y calidad
@@ -194,7 +196,7 @@ VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080
 ### Frontend React (Vitest + React Testing Library)
 - Ubicación: `web-react/src/__tests__/*.test.{ts,tsx}`; setup en `web-react/src/test/setup.ts` y utilidades en `web-react/src/test/utils.tsx`.
 - Comandos: `cd web-react && npm test`; verificación completa con `npm run typecheck` y `npm run build`.
-- Suites: autenticación/redirección, búsqueda y paginación, ficha sin N+1, mi lista, imágenes, accesibilidad y resolución de URLs/proxy (`api.test.ts`).
+- Suites: autenticación/redirección, búsqueda y paginación, ficha sin N+1, mi lista, imágenes, accesibilidad, resolución de URLs/proxy (`api.test.ts`) y ruta base de GitHub Pages (`basePath.test.ts`).
 - En modo test (`MODE=test`) `apiFetch` no lanza la carrera de URLs y `resolveApiBases` no usa el proxy de desarrollo; los mocks referencian `API_BASE_URL` para no acoplar los tests a una URL fija.
 - **Todos los tests y el build deben pasar antes de commitear.**
 
@@ -217,7 +219,8 @@ VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080
 - Rama principal: `main`.
 - Push a `main` dispara:
   - `deploy.yml` (Render) si cambian `src/**`, `pom.xml`, `Dockerfile` o `render.yaml`.
-  - `pages.yml` (GitHub Pages) para `web/`; `web-react/` aún no se despliega.
+  - `pages.yml` (GitHub Pages): construye `web-react/` con Node 22 y publica `web-react/dist`; `web/` se conserva como referencia y ya no se despliega.
+  - `ci.yml`: ejecuta los tests del frontend estático, typecheck/tests/build de `web-react/` y los tests del backend.
 - Commits con mensaje descriptivo (convención `feat|fix|docs(scope): descripción`).
 - No commitear `.env`, `web-react/.env.local`, `target/`, `node_modules/` ni `web-react/dist/`.
 
@@ -230,8 +233,8 @@ VITE_DEV_PROXY_TARGET=http://127.0.0.1:8080
 - El README está desactualizado respecto a la versión de Java (dice 21, es 26).
 - En `web-react/`, `npm run dev` necesita el proxy de Vite para evitar CORS (`:5173` no está en la whitelist de `CorsConfig.java`). Si el backend no está en `http://127.0.0.1:8080`, define `VITE_DEV_PROXY_TARGET` en `web-react/.env.local`.
 - `web-react/.env.example` es la plantilla de variables del frontend React; `.env.local` no se versiona.
+- El build de `web-react/` usa `base: '/GameBoXD/'` para GitHub Pages y genera `404.html`; no cambiar esas rutas sin actualizar `src/utils/basePath.ts`, `vite.config.ts` y `pages.yml`.
 
 ---
 
-*Actualizado tras el rediseño del frontend estático (landing + insertar + miLista) y
-la migración inicial a la SPA `web-react/` (React + Vite + proxy `/api`).*
+*Actualizado tras el rediseño del frontend estático (landing + insertar + miLista), la migración a la SPA `web-react/` (React + Vite + proxy `/api`) y su despliegue en GitHub Pages.*

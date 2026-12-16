@@ -1,3 +1,5 @@
+import { assetUrl } from '../utils/basePath';
+
 export function Footer() {
   return (
     <footer className="main-footer">
@@ -10,7 +12,7 @@ export function Footer() {
           rel="noopener noreferrer"
           aria-label="Web del IES Virgen de la Paloma"
         >
-          <img src="/img/escuela.svg" alt="" />
+          <img src={assetUrl('/img/escuela.svg')} alt="" />
         </a>
         <a
           className="social"
@@ -19,7 +21,7 @@ export function Footer() {
           rel="noopener noreferrer"
           aria-label="Repositorio de GameBoXD en GitHub"
         >
-          <img src="/img/github.svg" alt="" />
+          <img src={assetUrl('/img/github.svg')} alt="" />
         </a>
       </div>
     </footer>

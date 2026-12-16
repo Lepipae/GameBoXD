@@ -8,6 +8,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Pagination } from '../components/Pagination';
 import { apiFetch } from '../services/api';
 import { tieneUrlImagen } from '../services/imagenes';
+import { assetUrl } from '../utils/basePath';
 import type { PaginaVideojuegos, ResumenVideojuego } from '../types/api';
 
 export const PAGE_SIZE = 24;
@@ -260,7 +261,7 @@ export function SearchPage() {
               aria-label="Buscar"
               onClick={() => buscar(input)}
             >
-              <img src="/img/search.svg" alt="" />
+              <img src={assetUrl('/img/search.svg')} alt="" />
             </button>
             <input
               type="text"
@@ -295,7 +296,7 @@ export function SearchPage() {
             {!cargando && !error && sinResultados && (
               <div className="no-results-container">
                 <img
-                  src="/img/search-empty.svg"
+                  src={assetUrl('/img/search-empty.svg')}
                   className="no-results-img"
                   alt="Sin resultados"
                 />

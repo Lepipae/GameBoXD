@@ -1,4 +1,4 @@
-name: Deploy Web Frontend to GitHub Pages
+name: Deploy Web React Frontend to GitHub Pages
 
 on:
   push:
@@ -17,12 +17,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Build job for static site (no Jekyll build needed)
+  # Build job for the React SPA
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-react
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web-react/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir la SPA
+        run: npm run build
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -30,8 +46,8 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Subir únicamente el contenido del directorio 'web'
-          path: './web'
+          # Subir el build de web-react (incluye 404.html para las rutas de la SPA)
+          path: './web-react/dist'
 
   # Deployment job
   deploy:

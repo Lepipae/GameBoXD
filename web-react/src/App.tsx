@@ -8,6 +8,7 @@ import { SearchPage } from './pages/SearchPage';
 import { GameDetailPage } from './pages/GameDetailPage';
 import { MyListPage } from './pages/MyListPage';
 import { InsertGamePage } from './pages/InsertGamePage';
+import { routerBasename } from './utils/basePath';
 
 export function AppRoutes() {
   return (
@@ -39,7 +40,7 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename()}>
       <AuthProvider>
         <ToastProvider>
           <AppRoutes />

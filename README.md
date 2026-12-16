@@ -2,7 +2,7 @@
 
 **GameBoXD** es una plataforma full-stack para gestionar, recomendar y reseñar videojuegos, inspirada en Letterboxd o Backloggd. Permite registrar títulos, puntuarlos, escribir reseñas y mantener listas personales de juegos jugados y pendientes, con autenticación de usuarios.
 
-El proyecto se compone de una **API REST** (Spring Boot + MongoDB Atlas), un **frontend estático** sin bundler y un despliegue automatizado en **Render** (API) y **GitHub Pages** (web).
+El proyecto se compone de una **API REST** (Spring Boot + MongoDB Atlas), una **SPA React** en `web-react/` (React + TypeScript + Vite + Tailwind CSS + React Router) y un despliegue automatizado en **Render** (API) y **GitHub Pages** (SPA). El frontend estático original en `web/` se conserva como referencia funcional y visual.
 
 **Entornos publicados**
 
@@ -25,16 +25,18 @@ El proyecto se compone de una **API REST** (Spring Boot + MongoDB Atlas), un **f
 - **JaCoCo 0.8.15** para cobertura (primera versión compatible con el class file de Java 26).
 
 ### Frontend
-- HTML5, CSS3 y **ES modules sin bundler** en `web/`. Fuente Inter auto-hospedada.
-- **Vitest + jsdom** para los tests (97 tests en 13 archivos, `cd web && npm test`).
+- **SPA React (`web-react/`)**: React 18, TypeScript 5, Vite 6, Tailwind CSS 4, React Router 6 y fuente Inter local. Es el frontend desplegado en GitHub Pages.
+- **Frontend estático (`web/`)**: HTML5, CSS3 y **ES modules sin bundler**; se conserva como referencia funcional y visual.
+- **Tests**: Vitest + React Testing Library + jsdom en `web-react/` (67 tests en 8 archivos, `cd web-react && npm test`); Vitest + jsdom en `web/` (97 tests en 13 archivos, `cd web && npm test`).
 - Diseño responsive con media queries ≤600 px, foco visible y atributos ARIA en los controles icono.
 
 ### Infraestructura y CI/CD
 - **Docker multi-etapa**: compilación con `maven:3.9-eclipse-temurin-26` y ejecución con `eclipse-temurin:26-jre-alpine`, usuario no-root, `-Xmx256m -XX:+UseSerialGC` (ajustado al plan gratuito de Render).
-- **Render** (Blueprint `render.yaml`, región Frankfurt) aloja la API; **GitHub Pages** aloja `web/`.
-- Tres flujos de GitHub Actions en `.github/workflows/`:
+- **Render** (Blueprint `render.yaml`, región Frankfurt) aloja la API; **GitHub Pages** aloja la SPA React (`web-react/dist`).
+- Cuatro flujos de GitHub Actions en `.github/workflows/`:
+  - `ci.yml`: ejecuta los tests del frontend estático, typecheck/tests/build de `web-react/` y los tests del backend.
   - `deploy.yml`: compila con JDK 26 y dispara el deploy hook de Render cuando cambian `src/**`, `pom.xml`, `Dockerfile` o `render.yaml`. No ejecuta tests (dependen de Atlas y su latencia puede tumbar el job en cascada).
-  - `pages.yml`: publica el contenido de `web/` en GitHub Pages en cada push a `main`.
+  - `pages.yml`: construye `web-react/` con Node 22 y publica `dist/` en GitHub Pages en cada push a `main`.
   - `keep-alive.yml`: ping cada 10 minutos a `/api/ping` para evitar el arranque en frío del plan free de Render.
 
 ---
@@ -69,7 +71,21 @@ El proyecto se compone de una **API REST** (Spring Boot + MongoDB Atlas), un **f
 │       ├── img/                 # SVG versionados (iconos y marca)
 │       ├── <pagina>/            # CSS y JS específicos + __tests__/
 │       └── fuentes/             # Inter auto-hospedada
-└── .github/workflows/           # deploy.yml, pages.yml, keep-alive.yml
+├── web-react/                   # SPA React (frontend desplegado)
+│   ├── public/                  # img/ y fuentes/inter-latin.woff2
+│   ├── src/
+│   │   ├── components/          # Navbar, Footer, GameCard, GameImage...
+│   │   ├── context/             # AuthContext, ToastContext
+│   │   ├── pages/               # HomePage, LoginPage, SearchPage, GameDetailPage...
+│   │   ├── services/            # api.ts, session, redirect, imagenes...
+│   │   ├── styles/              # CSS porteado + spa.css
+│   │   ├── utils/               # basePath.ts (assets y rutas), collection.ts
+│   │   ├── types/api.ts         # DTOs y enums del backend
+│   │   └── __tests__/           # Tests Vitest + RTL
+│   ├── .env.example             # Variables de desarrollo
+│   ├── vite.config.ts           # Proxy /api, base /GameBoXD/ y fallback 404.html
+│   └── package.json
+└── .github/workflows/           # ci.yml, deploy.yml, pages.yml, keep-alive.yml
 ```
 
 ---
@@ -139,7 +155,7 @@ Opcionalmente, copia `web-react/.env.example` a `web-react/.env.local`:
 - `VITE_API_URL`: URL absoluta de la API; si se define, la app no pasa por el proxy y también se usa en `npm run build`.
 - `VITE_API_URL_ALT`: segunda URL para lecturas en la carrera con `Promise.any`.
 
-Sin variables, `npm run build` mantiene las URLs públicas de Render y code.run.
+Sin variables, `npm run build` mantiene las URLs públicas de Render y code.run. El build usa la ruta base `/GameBoXD/` y genera `404.html` para que las rutas profundas funcionen en GitHub Pages.
 
 ### 4. Tests
 
@@ -148,8 +164,12 @@ Sin variables, `npm run build` mantiene las URLs públicas de Render y code.run.
 export JAVA_HOME=/usr/lib/jvm/java-26
 ./mvnw -o test
 
-# Frontend: 97 tests (Vitest + jsdom)
+# Frontend estático: 97 tests (Vitest + jsdom)
 cd web && npm test
+
+# Frontend React: 67 tests (Vitest + React Testing Library)
+cd web-react && npm test
+cd web-react && npm run typecheck && npm run build
 ```
 
 Con las dependencias ya descargadas, `./mvnw -o compile` funciona en modo offline.
@@ -207,7 +227,7 @@ Base: `/api`. Todas las respuestas de error tienen el formato `{ "error": "...",
 ## Despliegue
 
 - **API (Render):** el push a `main` que toque `src/**`, `pom.xml`, `Dockerfile` o `render.yaml` ejecuta `deploy.yml`, que compila el JAR con JDK 26 y llama al deploy hook de Render. Render construye la imagen del `Dockerfile`, usa `/actuator/health` como health check e inyecta los secretos desde su panel.
-- **Frontend (GitHub Pages):** cada push a `main` ejecuta `pages.yml` y publica `web/`.
+- **Frontend (GitHub Pages):** cada push a `main` ejecuta `pages.yml`, que instala dependencias con Node 22, ejecuta `npm run build` en `web-react/` y publica `web-react/dist`. El build usa la ruta base `/GameBoXD/` y genera `404.html` para que las rutas profundas (`/juego/:id`, `/miLista`, etc.) funcionen al recargar. `web/` se conserva como referencia y ya no se despliega.
 - **Keep-alive:** `keep-alive.yml` consulta `/api/ping` cada 10 minutos para mantener despierta la API del plan free. Se usa `/api/ping` y no `/actuator/health` porque este último devuelve 503 si Atlas falla, lo que impediría despertar el contenedor.
 
 ### Docker local

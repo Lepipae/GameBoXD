@@ -1,7 +1,8 @@
 import { API_BASE_URL } from './api';
+import { assetUrl } from '../utils/basePath';
 
 /** Portada local usada cuando el juego no tiene imagen o esta falla al cargar. */
-export const IMAGEN_PLACEHOLDER = '/img/placeholder-game.svg';
+export const IMAGEN_PLACEHOLDER = assetUrl('/img/placeholder-game.svg');
 
 /** Host del CDN cuyas portadas sirve redimensionadas el backend. */
 const HOST_CDN_PORTADAS = 'cdn2.steamgriddb.com';
