@@ -112,6 +112,8 @@ La API queda en `http://localhost:8080` y Swagger UI en `http://localhost:8080/s
 
 ### 3. Frontend
 
+#### Frontend estático (`web/`)
+
 ```bash
 cd web
 python3 -m http.server 3000
@@ -119,7 +121,25 @@ python3 -m http.server 3000
 
 Abre `http://localhost:3000`.
 
-> **Importante — CORS:** `web/recursos/api.js` fija `https://gameboxd-2nio.onrender.com/api` como `BASE_URL`, y `CorsConfig.java` solo permite los orígenes `https://lepipae.github.io`, `https://gameboxd-2nio.onrender.com`, `http(s)://localhost:3000` y `http(s)://localhost:5500`. Sirve la web en **3000 o 5500**; desde cualquier otro puerto las peticiones a la API serán bloqueadas. Para apuntar la web a una API local hay que cambiar `BASE_URL` en `api.js` y añadir el origen a la whitelist.
+> **Importante — CORS (solo frontend estático):** `web/recursos/api.js` fija `https://gameboxd-2nio.onrender.com/api` como `BASE_URL`, y `CorsConfig.java` solo permite los orígenes `https://lepipae.github.io`, `https://gameboxd-2nio.onrender.com`, `http(s)://localhost:3000` y `http(s)://localhost:5500`. Sirve la web en **3000 o 5500**; desde cualquier otro puerto las peticiones a la API serán bloqueadas. Para apuntar la web a una API local hay que cambiar `BASE_URL` en `api.js` y añadir el origen a la whitelist.
+
+#### Frontend React (`web-react/`)
+
+```bash
+cd web-react
+npm install
+npm run dev
+```
+
+Abre `http://127.0.0.1:5173`. En desarrollo, Vite reenvía las peticiones `/api` al backend local (`http://127.0.0.1:8080` por defecto), así que la app usa el mismo origen y no hay errores de CORS. Arranca antes el backend con `./mvnw spring-boot:run`.
+
+Opcionalmente, copia `web-react/.env.example` a `web-react/.env.local`:
+
+- `VITE_DEV_PROXY_TARGET`: destino del proxy de Vite (por defecto `http://127.0.0.1:8080`).
+- `VITE_API_URL`: URL absoluta de la API; si se define, la app no pasa por el proxy y también se usa en `npm run build`.
+- `VITE_API_URL_ALT`: segunda URL para lecturas en la carrera con `Promise.any`.
+
+Sin variables, `npm run build` mantiene las URLs públicas de Render y code.run.
 
 ### 4. Tests
 

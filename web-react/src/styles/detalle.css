@@ -1,0 +1,337 @@
+/* Estilos específicos para la página de Detalles del Juego */
+
+.loading-state {
+    text-align: center;
+    color: #FF4B00;
+    font-size: 24px;
+    font-weight: 600;
+    margin: 100px auto;
+}
+
+.game-detail-wrapper {
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 0 24px;
+    display: flex;
+    gap: 40px;
+    align-items: flex-start;
+}
+
+.game-col-left {
+    flex: 0 0 350px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    position: sticky;
+    top: 100px;
+    /* Height of header (72px) + margin */
+}
+
+.game-cover {
+    width: 100%;
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    object-fit: cover;
+    aspect-ratio: 2/3;
+}
+
+
+
+.game-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.game-tag {
+    background-color: #121315;
+    color: #C2C6CC;
+    padding: 6px 12px;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-weight: 800;
+    border: 1px solid var(--line-strong);
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.game-tag:hover {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink);
+}
+
+.game-col-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.game-description-box {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 32px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5), 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+}
+
+.game-description-box p {
+    color: #F8FAFC;
+    font-size: 18px;
+    line-height: 1.8;
+    text-align: justify;
+}
+
+.game-rating-box {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 24px 32px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+}
+
+.game-rating-box h3 {
+    color: #F8FAFC;
+    font-size: 20px;
+    margin-bottom: 16px;
+    font-weight: 600;
+}
+
+.rating-display {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.rating-number {
+    font-size: 48px;
+    font-weight: 800;
+    color: #FF4B00;
+}
+
+.rating-stars {
+    display: flex;
+    gap: 8px;
+}
+
+.star {
+    width: 24px;
+    height: 24px;
+    background-color: var(--line);
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    position: relative;
+}
+
+.star.filled {
+    background-color: #FF4B00;
+}
+
+.star.half-filled {
+    background: linear-gradient(to right, #FF4B00 50%, #334155 50%);
+}
+
+.add-to-list-btn {
+    width: 100%;
+    background-color: var(--accent);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    padding: 14px 24px;
+    border-radius: var(--radius-sm);
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.add-to-list-btn:hover {
+    background-color: #FF6A26;
+}
+
+.add-to-list-btn:active {
+    background-color: var(--accent-deep);
+    color: #FFFFFF;
+}
+
+.add-to-list-btn:disabled {
+    background-color: #4A5568;
+    color: var(--text-dim);
+    cursor: not-allowed;
+    filter: none;
+    transform: none;
+}
+
+.add-to-list-btn.already-in-list {
+    background-color: #2D3748;
+    color: #FF4B00;
+    border: 1.5px solid #FF4B00;
+    cursor: default;
+    filter: none;
+    transform: none;
+}
+
+.game-dev-box {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 24px 32px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+}
+
+.game-dev-box h3 {
+    color: #F8FAFC;
+    font-size: 20px;
+    margin-bottom: 16px;
+    font-weight: 600;
+}
+
+.dev-link-wrapper {
+    display: inline-block;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.2s ease, filter 0.2s ease;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.dev-link-wrapper:hover {
+    transform: translateX(4px);
+    filter: brightness(1.2);
+}
+
+.dev-info {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.dev-logo {
+    width: 60px;
+    height: 60px;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+    background-color: var(--text);
+    padding: 5px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.dev-details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dev-name {
+    color: #FF4B00;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.dev-country {
+    color: var(--text-dim);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.reviews-wrapper {
+    margin-top: 16px;
+    margin-bottom: 60px;
+}
+
+.reviews-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.review-card {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3), 0 4px 15px rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(10px);
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.review-rating {
+    background-color: #FF4B00;
+    color: #0B0E14;
+    font-size: 24px;
+    font-weight: 800;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    min-width: 60px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.review-content {
+    color: #F8FAFC;
+    font-size: 16px;
+    line-height: 1.6;
+    flex: 1;
+}
+
+.no-reviews-msg {
+    color: var(--text-dim);
+    font-size: 18px;
+    font-style: italic;
+    text-align: center;
+    padding: 40px;
+    background: rgba(26, 32, 44, 0.5);
+    border-radius: var(--radius-md);
+    border: 1px dashed rgba(255, 255, 255, 0.09);
+}
+
+/* En móvil las etiquetas son enlaces de búsqueda: con el padding de
+   escritorio quedan por debajo de ~40 px y un dedo falla al pulsarlas. */
+@media (max-width: 600px) {
+    .game-tags { gap: 12px; }
+    .game-tag { padding: 12px 14px; }
+}
+
+/* Responsividad */
+@media (max-width: 800px) {
+    .game-detail-wrapper {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .game-col-left {
+        width: 100%;
+        max-width: 400px;
+        flex: none;
+    }
+
+    .game-col-right {
+        width: 100%;
+    }
+}
+
+.review-user-name {
+    color: #FF4B00;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+
+.review-text-content {
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.6;
+    font-style: italic;
+}

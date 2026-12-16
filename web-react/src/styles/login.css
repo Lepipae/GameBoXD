@@ -1,0 +1,131 @@
+/*
+*   Tampoco voy a documentar esto :)
+*/
+
+.login-container {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    max-width: 1000px;
+    width: 90%;
+    margin: 80px auto;
+    background-color: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    padding: 40px;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    position: relative;
+    z-index: 10;
+}
+
+.auth-column {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+}
+
+.auth-column h2 {
+    font-size: 24px;
+    font-weight: 900;
+    margin-bottom: 30px;
+    color: #FFFFFF;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+.divider {
+    width: 2px;
+    background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.18), transparent);
+    margin: 0 30px;
+}
+
+.input-group {
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+}
+
+.input-group label {
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    color: var(--text-dim);
+}
+
+.input-group input {
+    background-color: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    color: var(--text);
+    font-size: 16px;
+    transition: border-color 0.3s, background-color 0.3s;
+}
+
+.input-group input:focus {
+    border-color: var(--accent);
+    background-color: #1C1D20;
+    outline: none;
+}
+
+.auth-button {
+    background-color: var(--accent);
+    color: var(--ink);
+    font-weight: 800;
+    font-size: 13px;
+    padding: 15px;
+    border-radius: var(--radius-sm);
+    width: 100%;
+    margin-top: 10px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+}
+
+.auth-button:hover {
+    background-color: #FF6A26;
+}
+
+.auth-button:active {
+    background-color: var(--accent-deep);
+    color: #FFFFFF;
+}
+
+.error-msg {
+    color: #FF4D4D;
+    margin-top: 15px;
+    font-size: 14px;
+    text-align: center;
+    min-height: 20px;
+    font-weight: 600;
+}
+
+.success-msg {
+    color: #00FF66;
+    margin-top: 15px;
+    font-size: 14px;
+    text-align: center;
+    min-height: 20px;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .login-container {
+        flex-direction: column;
+        margin: 40px auto;
+        padding: 20px;
+    }
+
+    .divider {
+        width: 100%;
+        height: 2px;
+        background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.18), transparent);
+        margin: 30px 0;
+    }
+}

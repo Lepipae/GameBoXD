@@ -1,0 +1,781 @@
+/* ==========================================================================
+   GameBoXD — estilos compartidos
+   Estética industrial: superficies planas, un solo acento naranja hazard,
+   esquinas casi rectas y tipografía en mayúsculas para los controles.
+   ========================================================================== */
+
+/* ---------- Tipografía ----------
+   Inter servida desde el propio GitHub Pages. Antes cada página pedía la hoja
+   de Google Fonts (otro DNS + TLS + 7,4 KB de CSS) antes de poder descargar la
+   fuente, lo que retrasaba el primer pintado. Ahora es un solo archivo variable
+   del subconjunto latino, con `font-display: swap` para no bloquear el texto.
+
+   El eje `wght` se recorta a 400-900 (antes 100-900): la hoja no pide nunca un
+   peso menor que 400, así que los tramos 100-399 solo engordaban el archivo.
+   48 256 B -> 38 060 B (-21%) sin ningún cambio visible. */
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 400 900;
+    font-display: swap;
+    src: url('/fuentes/inter-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+        U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+        U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- Escala de radios ----------
+   Cinco pasos con jerarquía, no un valor distinto por caja. Aquí el rango es
+   muy corto a propósito: las esquinas no decoran, solo liman el ángulo. La
+   jerarquía la marca la superficie, no el redondeo. */
+:root {
+    --radius-none: 0;
+    /* Bloques anidados que no deben leerse como tarjeta */
+    --radius-xs: 0;
+    /* Etiquetas, badges y datos sueltos: ángulo recto */
+    --radius-sm: 2px;
+    /* Controles: botones, inputs, iconos */
+    --radius-md: 3px;
+    /* Tarjetas de contenido */
+    --radius-lg: 4px;
+    /* Paneles que flotan sobre el fondo: hero, login, modal */
+
+    /* ---------- Color de acento ----------
+       Naranja hazard de señalización industrial sobre gris acero. Un solo
+       acento saturado; el resto es estructura neutra para que el naranja
+       signifique "acción" y no inunde la página. */
+    --accent: #FF4B00;
+    --accent-rgb: 255, 75, 0;
+    --accent-deep: #C43A00;
+    /* Texto sobre superficies de acento */
+    --ink: #0B0B0C;
+
+    /* ---------- Estructura ---------- */
+    --bg: #07080A;
+    --surface: #0F1012;
+    --surface-2: #16171A;
+    --line: #26282C;
+    --line-strong: #3A3D43;
+    --text: #EDEDED;
+    --text-dim: #9AA0A6;
+}
+
+/* ---------- Reset ---------- */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+html,
+body {
+    width: 100%;
+    min-height: 100vh;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+body {
+    position: relative;
+    overflow-x: hidden;
+    /* Fondo plano: un solo resplandor hazard muy tenue, sin mezclas pastel */
+    background-image:
+        radial-gradient(circle at 92% -6%, rgba(var(--accent-rgb), 0.10), transparent 46%);
+    background-repeat: no-repeat;
+}
+
+/* Capa de rejilla sutil */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse at center, black 20%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 78%);
+}
+
+/* Segundo resplandor, estático y muy bajo: profundidad sin movimiento */
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 20% 8%, rgba(255, 255, 255, 0.04), transparent 34%),
+        radial-gradient(circle at 50% 108%, rgba(var(--accent-rgb), 0.05), transparent 50%);
+}
+
+ul,
+ol {
+    list-style: none;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+    border: none;
+    background: none;
+}
+
+/* Anillo de foco visible para navegación por teclado (accesibilidad). */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid #FF4B00;
+    outline-offset: 2px;
+}
+
+/* No mostrar anillo de foco en interacciones con el ratón */
+button:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
+    outline: none;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* Enlace de omisión para teclado */
+.skip-link {
+    position: absolute;
+    top: -10000px;
+    left: 0;
+    background-color: var(--accent);
+    color: var(--ink);
+    padding: 8px 16px;
+    font-weight: 700;
+    z-index: 10000;
+    border-radius: var(--radius-sm);
+    text-decoration: underline;
+}
+
+.skip-link:focus {
+    top: 24px;
+    left: 24px;
+}
+
+img {
+    max-width: 100%;
+    display: block;
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--ink);
+}
+
+/* ---------- Header ---------- */
+.main-header {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background: rgba(7, 8, 10, 0.92);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 28px;
+    height: 76px;
+    color: var(--text);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+.header-left,
+.header-center,
+.header-right {
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+
+.header-left {
+    justify-content: flex-start;
+    gap: 14px;
+}
+
+.header-center {
+    justify-content: center;
+}
+
+.header-right {
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+/* Marca / título */
+.header-center h1 {
+    font-size: 20px;
+    font-weight: 900;
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #FFFFFF;
+}
+
+.brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.brand-link:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.1);
+}
+
+.brand-logo {
+    height: 34px;
+    width: auto;
+}
+
+/* Botón de icono (usuario) */
+.icon-button {
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    width: 46px;
+    height: 46px;
+    transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.icon-button:hover {
+    background: var(--surface-2);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.icon-button:active {
+    transform: scale(0.94);
+}
+
+.icon-button img {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    object-fit: contain;
+}
+
+/* Botones de navegación */
+.nav-button {
+    background: var(--accent);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    padding: 11px 20px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.nav-button:hover {
+    background: #FF6A26;
+    transform: translateY(-1px);
+}
+
+.nav-button:active {
+    transform: translateY(0);
+    background: var(--accent-deep);
+    color: #FFFFFF;
+}
+
+/* Logo */
+.header-right .logo {
+    height: 40px;
+    object-fit: contain;
+    transition: transform 0.2s ease;
+}
+
+.header-right .logo:hover {
+    transform: scale(1.05);
+}
+
+/* ---------- Footer ---------- */
+.main-footer {
+    background: rgba(7, 8, 10, 0.94);
+    backdrop-filter: blur(12px);
+    color: var(--text);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 28px;
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 1000;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.footer-social {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.social {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin: 0 4px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.social:hover {
+    transform: translateY(-2px);
+    background: var(--surface-2);
+    border-color: var(--accent);
+}
+
+.social img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+
+/* ---------- Buscador ---------- */
+.search-container {
+    display: flex;
+    justify-content: center;
+    padding: 64px 24px 32px;
+}
+
+.search-bar {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    padding: 8px 26px 8px 8px;
+    width: 100%;
+    max-width: 680px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+    transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.search-bar:hover {
+    border-color: #4A4E55;
+}
+
+.search-bar:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+
+.search-icon-wrapper {
+    background: var(--accent);
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+}
+
+.search-icon-wrapper:hover {
+    background: #FF6A26;
+}
+
+.search-icon-wrapper:active {
+    background: var(--accent-deep);
+}
+
+.search-icon-wrapper img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.search-input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    margin-left: 16px;
+    outline: none;
+}
+
+.search-input::placeholder {
+    color: var(--text-dim);
+    font-weight: 500;
+}
+
+/* ---------- Hero ---------- */
+.hero-section {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto 24px;
+    padding: 48px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+
+/* Franja hazard: la firma del panel principal */
+.hero-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: repeating-linear-gradient(45deg,
+            var(--accent) 0 12px,
+            transparent 12px 24px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.hero-left,
+.hero-middle,
+.hero-right {
+    position: relative;
+    z-index: 1;
+}
+
+.hero-left {
+    flex: 1;
+}
+
+.hero-left h2 {
+    font-size: 48px;
+    font-weight: 900;
+    line-height: 1.02;
+    letter-spacing: -1px;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+.hero-middle {
+    flex: 0 0 auto;
+    margin: 0 32px;
+}
+
+.hero-arrows {
+    height: 200px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+    animation: pulseArrow 2.6s ease-in-out infinite;
+}
+
+@keyframes pulseArrow {
+    0%, 100% { transform: translateX(0); opacity: 0.9; }
+    50%      { transform: translateX(8px); opacity: 1; }
+}
+
+/* Accesibilidad: si el sistema pide menos movimiento, se detiene la animación
+   de la flecha del hero. El color y el brillo se conservan. */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .hero-arrows {
+        animation: none;
+    }
+}
+
+.hero-right {
+    flex: 1;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.hero-right[hidden] {
+    display: none;
+}
+
+.hero-image {
+    width: 100%;
+    max-width: 580px;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-md);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    object-fit: cover;
+    border: 1px solid var(--line-strong);
+    transition: transform 0.4s ease, border-color 0.3s ease;
+}
+
+.hero-image:hover {
+    transform: scale(1.02) translateY(-2px);
+    border-color: var(--accent);
+}
+
+/* ---------- Títulos de sección ---------- */
+.section-title {
+    margin-left: 20px;
+    padding: 10px 16px;
+    color: #FFFFFF;
+    background: var(--surface);
+    display: flex;
+    width: fit-content;
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+}
+
+.section-title:hover {
+    border-left-color: #FF6A26;
+}
+
+/* ---------- Recomendaciones ---------- */
+.recommendations-section {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 40px 90px;
+}
+
+.contenedor-recomendaciones {
+    display: flex;
+    justify-content: space-between;
+    gap: 26px;
+    margin-top: 44px;
+}
+
+.recomendacion {
+    flex: 1;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    transition: transform 0.3s ease, border-color 0.3s ease;
+    cursor: pointer;
+    position: relative;
+}
+
+.recomendacion::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 55%, rgba(255, 75, 0, 0.14) 100%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.recomendacion:hover {
+    transform: translateY(-6px);
+    border-color: var(--accent);
+}
+
+.recomendacion:hover::after {
+    opacity: 1;
+}
+
+.recomendacion img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s ease;
+}
+
+.recomendacion:hover img {
+    transform: scale(1.08);
+}
+
+/* ---------- Descripción ---------- */
+.descripcion-section {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 40px 90px;
+}
+
+.parrafo {
+    background: var(--surface);
+    border-radius: var(--radius-md);
+    padding: 40px;
+    margin: 40px auto;
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 18px;
+    line-height: 1.65;
+}
+
+.contenido {
+    margin-top: 16px;
+    margin-bottom: 16px;
+    color: #C4C7CC;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+    .hero-section {
+        flex-direction: column;
+        text-align: center;
+        padding: 32px 24px;
+    }
+    .hero-left h2 { font-size: 40px; }
+    .hero-middle { margin: 20px 0; }
+    .hero-arrows { height: 120px; }
+    .hero-right { justify-content: center; }
+    .contenedor-recomendaciones { flex-wrap: wrap; }
+    .recomendacion { flex: 1 1 45%; }
+}
+
+/* En tablet el header de tres bloques ya no cabe en una fila: marca arriba,
+   navegación a lo ancho abajo. Login (sin logo) mantiene una sola fila. */
+@media (max-width: 780px) {
+    .main-header:has(.header-right .logo) {
+        height: auto;
+        min-height: 64px;
+        padding: 10px 14px;
+        flex-wrap: wrap;
+        row-gap: 10px;
+    }
+
+    .main-header:has(.header-right .logo) .header-center {
+        order: 1;
+        flex: 1 1 auto;
+        justify-content: flex-start;
+    }
+
+    .main-header:has(.header-right .logo) .header-right {
+        order: 2;
+        flex: 0 0 auto;
+    }
+
+    .main-header:has(.header-right .logo) .header-left {
+        order: 3;
+        flex: 1 1 100%;
+        gap: 8px;
+    }
+
+    .main-header:has(.header-right .logo) #link-mi-lista {
+        flex: 1 1 0;
+    }
+
+    .main-header:has(.header-right .logo) .nav-button {
+        flex: 1 1 0;
+        padding: 10px 8px;
+    }
+
+    .main-header:has(.header-right .logo) #link-mi-lista .nav-button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .main-header { padding: 0 14px; height: 64px; }
+    /* Dianas táctiles: los controles del header quedan por encima de los 44 px
+       que recomiendan Apple HIG / Material; abajo de esa medida un dedo falla. */
+    .nav-button {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 12px;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+    }
+
+    .icon-button { width: 44px; height: 44px; }
+
+    /* El h1 del header puede llevar el nombre del juego (detalle): como
+       máximo dos líneas con puntos suspensivos, y el logo pasa a fila propia
+       sin empujar el resto del contenido. */
+    .header-center { min-width: 0; }
+
+    .header-center h1 {
+        font-size: 16px;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        max-width: 100%;
+    }
+
+    .brand-link { padding: 12px 8px; }
+    .search-container { padding: 40px 16px 20px; }
+    .search-input { font-size: 16px; }
+    .recomendacion { flex: 1 1 100%; }
+    /* Con ~320 px la fila de botones no cabe en una línea: envuelven en vez
+       de quedarse fuera de la pantalla (body recorta el desbordamiento). */
+    .header-left {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    /* El pie pegado abajo roba ~90 px de la pantalla de un móvil y su texto
+       más las redes dan dos líneas: en pantallas pequeñas vuelve al flujo del
+       documento y se centra. */
+    .main-footer {
+        position: static;
+        flex-direction: column;
+        gap: 12px;
+        padding: 18px 16px 22px;
+        text-align: center;
+    }
+
+    .footer-social {
+        gap: 24px;
+        justify-content: center;
+    }
+
+    .social { width: 44px; height: 44px; margin: 0; }
+
+    .social > a {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .social img { width: 22px; height: 22px; }
+
+    /* Márgenes laterales de 40 px en un teléfono dejan demasiado aire. */
+    .recommendations-section { padding: 20px 16px 64px; }
+    .descripcion-section { padding: 20px 16px 64px; }
+    .section-title { margin-left: 0; }
+    .parrafo { padding: 24px; margin: 28px auto; }
+}

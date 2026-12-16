@@ -1,0 +1,642 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Footer } from '../components/Footer';
+import { Navbar } from '../components/Navbar';
+import { GameImage } from '../components/GameImage';
+import { LoadingSpinner } from '../components/LoadingSpinner';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { apiFetch, mensajeError } from '../services/api';
+import { eliminarCuenta } from '../services/cuenta';
+import { filtrarYOrdenarRegistros, type OrdenColeccion, type RegistroColeccion } from '../utils/collection';
+import type {
+  EntradaLista,
+  Estado,
+  ListaCompleta,
+  ResumenDesarrolladora,
+  ResumenVideojuego,
+} from '../types/api';
+
+function formatEstado(estado: string): string {
+  switch (estado) {
+    case 'noEmpezado':
+      return 'No Empezado';
+    case 'empezado':
+      return 'En Progreso';
+    case 'terminado':
+      return 'Terminado';
+    default:
+      return estado;
+  }
+}
+
+interface RegistroEntrada extends RegistroColeccion {
+  entrada: EntradaLista;
+  juego: ResumenVideojuego | undefined;
+}
+
+interface EditarEntradaFormProps {
+  entrada: EntradaLista;
+  token: string | null;
+  onCancel: () => void;
+  onGuardado: (entrada: EntradaLista) => void;
+  showToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+}
+
+function EditarEntradaForm({
+  entrada,
+  token,
+  onCancel,
+  onGuardado,
+  showToast,
+}: EditarEntradaFormProps) {
+  const [estado, setEstado] = useState<Estado>(entrada.estado || 'noEmpezado');
+  const [nota, setNota] = useState(() => {
+    const valor = Number(entrada.nota ?? 0);
+    return Number.isFinite(valor) ? valor : 0;
+  });
+  const [horas, setHoras] = useState(String(entrada.horasJugadas ?? 0));
+  const [resenya, setResenya] = useState(entrada.resenya || '');
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const entradaActualizada = {
+      id: entrada.id || null,
+      miId: entrada.miId,
+      horasJugadas: parseInt(horas, 10) || 0,
+      nota,
+      resenya: resenya.trim(),
+      estado,
+      idVideojuego: entrada.idVideojuego,
+      idUsuario: entrada.idUsuario,
+    };
+
+    try {
+      const response = await apiFetch('/lista', {
+        method: 'POST',
+        token,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entradaActualizada),
+      });
+      if (!response.ok) {
+        throw new Error(await mensajeError(response, 'Error al actualizar la entrada'));
+      }
+      showToast('¡Entrada de juego actualizada con éxito!', 'success');
+      onGuardado(entrada);
+    } catch (error) {
+      console.error('Error al actualizar entrada:', error);
+      const mensaje =
+        error instanceof Error && error.message
+          ? error.message
+          : 'Error al guardar los cambios.';
+      showToast(mensaje, 'error');
+    }
+  };
+
+  return (
+    <form id="edit-game-form" onSubmit={handleSubmit}>
+      <div className="form-group">
+        <label>Estado del videojuego</label>
+        <div className="status-options">
+          <label className="status-option">
+            <input
+              type="radio"
+              name="edit-status"
+              value="noEmpezado"
+              checked={estado === 'noEmpezado'}
+              onChange={() => setEstado('noEmpezado')}
+            />
+            <span className="status-pill status-noEmpezado">No Empezado</span>
+          </label>
+          <label className="status-option">
+            <input
+              type="radio"
+              name="edit-status"
+              value="empezado"
+              checked={estado === 'empezado'}
+              onChange={() => setEstado('empezado')}
+            />
+            <span className="status-pill status-empezado">En Progreso</span>
+          </label>
+          <label className="status-option">
+            <input
+              type="radio"
+              name="edit-status"
+              value="terminado"
+              checked={estado === 'terminado'}
+              onChange={() => setEstado('terminado')}
+            />
+            <span className="status-pill status-terminado">Terminado</span>
+          </label>
+        </div>
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="edit-rating-input">Mi Nota</label>
+        <div className="rating-slider-container">
+          <input
+            type="range"
+            id="edit-rating-input"
+            min="0"
+            max="10"
+            step="0.5"
+            value={nota}
+            onChange={(event) => setNota(parseFloat(event.target.value))}
+          />
+          <span id="rating-slider-value" className="rating-badge">
+            ★ {nota.toFixed(1)}/10
+          </span>
+        </div>
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="edit-hours-input">Horas Jugadas</label>
+        <input
+          type="number"
+          id="edit-hours-input"
+          min="0"
+          required
+          placeholder="0"
+          value={horas}
+          onChange={(event) => setHoras(event.target.value)}
+        />
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="edit-review-input">Mi Reseña</label>
+        <textarea
+          id="edit-review-input"
+          placeholder="Cuéntanos qué te ha parecido el videojuego..."
+          value={resenya}
+          onChange={(event) => setResenya(event.target.value)}
+        />
+      </div>
+
+      <div className="modal-actions">
+        <button type="button" id="btn-cancel-edit" className="btn-secondary" onClick={onCancel}>
+          Cancelar
+        </button>
+        <button type="submit" className="btn-primary">
+          Guardar Cambios
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function MyListPage() {
+  const { user, token, logout, clearAuth } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const miId = user?.miId;
+
+  const [cargando, setCargando] = useState(true);
+  const [entradas, setEntradas] = useState<EntradaLista[]>([]);
+  const [juegosMap, setJuegosMap] = useState<Map<number, ResumenVideojuego>>(new Map());
+  const [devsMap, setDevsMap] = useState<Map<number, ResumenDesarrolladora>>(new Map());
+  const [texto, setTexto] = useState('');
+  const [orden, setOrden] = useState<OrdenColeccion>('recientes');
+  const [entradaEditando, setEntradaEditando] = useState<EntradaLista | null>(null);
+  const [eliminandoId, setEliminandoId] = useState<number | null>(null);
+  const [borrandoCuenta, setBorrandoCuenta] = useState(false);
+
+  const cargarMiLista = useCallback(
+    async (idUsuario: number) => {
+      setCargando(true);
+      try {
+        const response = await apiFetch(`/lista/${idUsuario}/ficha`, { token });
+        if (!response.ok) {
+          throw new Error('Error al conectar con la base de datos de tu lista');
+        }
+        const ficha = (await response.json()) as ListaCompleta;
+        const listaEntradas = Array.isArray(ficha?.entradas) ? ficha.entradas : [];
+        const juegos = Array.isArray(ficha?.juegos) ? ficha.juegos : [];
+        const desarrolladoras = Array.isArray(ficha?.desarrolladoras) ? ficha.desarrolladoras : [];
+        setJuegosMap(new Map(juegos.filter(Boolean).map((juego) => [juego.miId, juego])));
+        setDevsMap(new Map(desarrolladoras.filter(Boolean).map((dev) => [dev.miId, dev])));
+        setEntradas(listaEntradas);
+        setCargando(false);
+      } catch (error) {
+        console.error('Error al cargar colección:', error);
+        setCargando(false);
+        showToast('Error al conectar con la API de tu colección.', 'error');
+      }
+    },
+    [showToast, token],
+  );
+
+  useEffect(() => {
+    if (miId != null) {
+      cargarMiLista(miId);
+    }
+  }, [miId, cargarMiLista]);
+
+  useEffect(() => {
+    if (!entradaEditando) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEntradaEditando(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [entradaEditando]);
+
+  const registros = useMemo<RegistroEntrada[]>(() => {
+    return entradas.map((entrada) => {
+      const juego =
+        juegosMap.get(entrada.idVideojuego) ?? juegosMap.get(Number(entrada.idVideojuego));
+      const desarrolladora =
+        juego && juego.idDesarrolladora
+          ? devsMap.get(juego.idDesarrolladora)?.nombre ?? 'Estudio Desconocido'
+          : 'Estudio Desconocido';
+      return {
+        miId: entrada.miId,
+        nombre: juego?.nombre ?? '',
+        desarrolladora,
+        horasJugadas: entrada.horasJugadas,
+        entrada,
+        juego,
+      };
+    });
+  }, [entradas, juegosMap, devsMap]);
+
+  const visibles = useMemo(
+    () => filtrarYOrdenarRegistros(registros, { texto, orden }),
+    [registros, texto, orden],
+  );
+
+  const total = registros.length;
+  const hayConsulta = texto.trim().length > 0;
+  const sinResultados = total > 0 && visibles.length === 0;
+
+  const infoTexto =
+    total === 0
+      ? ''
+      : hayConsulta
+        ? `${visibles.length} de ${total} ${total === 1 ? 'juego' : 'juegos'}`
+        : `${total} ${total === 1 ? 'juego' : 'juegos'} en tu colección`;
+
+  const limpiarBusqueda = () => {
+    setTexto('');
+    document.getElementById('collection-search-input')?.focus();
+  };
+
+  const handleEliminarEntrada = (idEntrada: number) => {
+    if (
+      !window.confirm(
+        '¿Estás seguro de que quieres eliminar este videojuego de tu lista personal?',
+      )
+    ) {
+      return;
+    }
+
+    apiFetch(`/lista/${idEntrada}`, { method: 'DELETE', token })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('No se pudo eliminar el videojuego de tu lista.');
+        }
+        showToast('¡Videojuego eliminado con éxito de tu colección!', 'success');
+        setEliminandoId(idEntrada);
+        setTimeout(() => {
+          setEntradas((actuales) => actuales.filter((entrada) => entrada.miId !== idEntrada));
+          setEliminandoId(null);
+        }, 300);
+      })
+      .catch((error) => {
+        console.error('Error al eliminar entrada:', error);
+        showToast(
+          error instanceof Error && error.message
+            ? error.message
+            : 'Error al eliminar el videojuego.',
+          'error',
+        );
+      });
+  };
+
+  const handleLogout = () => {
+    logout();
+    showToast('¡Sesión cerrada correctamente!', 'success');
+    setTimeout(() => navigate('/login'), 800);
+  };
+
+  const handleEliminarCuenta = async () => {
+    const confirmar = window.confirm(
+      '¿Seguro que quieres eliminar tu cuenta? Se borrarán también todos los juegos de tu lista y esta acción no se puede deshacer.',
+    );
+    if (!confirmar) return;
+
+    setBorrandoCuenta(true);
+    const resultado = await eliminarCuenta();
+    if (resultado === 'deleted') {
+      clearAuth();
+      showToast('¡Cuenta eliminada correctamente!', 'success');
+      setTimeout(() => navigate('/'), 1200);
+    } else if (resultado === 'session-expired') {
+      clearAuth();
+      showToast('Tu sesión ha caducado. Inicia sesión de nuevo.', 'error');
+      setTimeout(() => navigate('/login'), 1200);
+    } else {
+      showToast('No se pudo eliminar la cuenta. Inténtalo de nuevo.', 'error');
+      setBorrandoCuenta(false);
+    }
+  };
+
+  if (!user || miId == null) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const inicial = String(user.nombre || 'U').trim().charAt(0).toUpperCase() || 'U';
+  const nombreEditando = entradaEditando
+    ? juegosMap.get(entradaEditando.idVideojuego)?.nombre ??
+      juegosMap.get(Number(entradaEditando.idVideojuego))?.nombre ??
+      ''
+    : '';
+
+  return (
+    <>
+      <a href="#contenido-principal" className="skip-link">
+        Saltar al contenido principal
+      </a>
+      <Navbar />
+
+      <main id="contenido-principal" className="app-main app-main--block">
+        <div id="list-view" className="list-view">
+          <div className="user-profile-header">
+            <div className="profile-left">
+              <div className="profile-avatar-container">
+                <div id="user-avatar-placeholder" className="avatar-placeholder">
+                  {inicial}
+                </div>
+              </div>
+              <div className="profile-info">
+                <h2>
+                  ¡Hola, <span id="user-name-span">{user.nombre}</span>!
+                </h2>
+                <p>Gestiona tu colección y progreso de videojuegos.</p>
+              </div>
+            </div>
+            <div className="profile-right">
+              <button
+                id="btn-delete-account"
+                className="delete-account-button"
+                type="button"
+                disabled={borrandoCuenta}
+                onClick={handleEliminarCuenta}
+              >
+                Eliminar cuenta
+              </button>
+              <button id="btn-logout" className="logout-button" type="button" onClick={handleLogout}>
+                Cerrar Sesión
+              </button>
+            </div>
+          </div>
+
+          <h1 className="section-title">Mi Colección</h1>
+
+          <div
+            id="collection-controls"
+            className={`collection-controls${total === 0 ? ' hidden' : ''}`}
+          >
+            <div className="collection-field">
+              <label htmlFor="collection-search-input">Buscar en tu colección</label>
+              <div className="collection-search-box">
+                <img src="/img/search.svg" alt="" className="collection-search-icon" />
+                <input
+                  type="search"
+                  id="collection-search-input"
+                  className="collection-search-input"
+                  placeholder="Título o estudio..."
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={texto}
+                  onChange={(event) => setTexto(event.target.value)}
+                />
+                <button
+                  type="button"
+                  id="btn-clear-collection-search"
+                  className={`collection-clear-button${!hayConsulta ? ' hidden' : ''}`}
+                  aria-label="Limpiar la búsqueda"
+                  onClick={limpiarBusqueda}
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+
+            <div className="collection-field collection-field-sort">
+              <label htmlFor="collection-sort-select">Ordenar por</label>
+              <select
+                id="collection-sort-select"
+                className="collection-sort-select"
+                value={orden}
+                onChange={(event) => setOrden(event.target.value as OrdenColeccion)}
+              >
+                <option value="recientes">Predeterminado</option>
+                <option value="nombre-asc">Nombre (A-Z)</option>
+                <option value="nombre-desc">Nombre (Z-A)</option>
+                <option value="horas-desc">Más horas jugadas</option>
+                <option value="horas-asc">Menos horas jugadas</option>
+              </select>
+            </div>
+          </div>
+
+          <p
+            id="collection-results-info"
+            className="collection-results-info"
+            role="status"
+            aria-live="polite"
+          >
+            {infoTexto}
+          </p>
+
+          {cargando && <LoadingSpinner variant="list" />}
+
+          {!cargando && total === 0 && (
+            <div id="empty-list-message" className="empty-list-message">
+              <img src="/img/search-empty.svg" alt="Lista Vacía" className="empty-img" />
+              <h3>Tu colección está vacía</h3>
+              <p>
+                No has añadido videojuegos a tu lista personal todavía. ¡Regresa al inicio para
+                descubrir y guardar nuevos títulos!
+              </p>
+              <Link to="/" className="browse-link-button">
+                Explorar Videojuegos
+              </Link>
+            </div>
+          )}
+
+          <div
+            id="no-results-message"
+            className={`no-results-message${!sinResultados ? ' hidden' : ''}`}
+          >
+            <h3>Sin resultados</h3>
+            <p>
+              Ningún juego de tu colección coincide con{' '}
+              <strong id="no-results-query">&quot;{texto.trim()}&quot;</strong>.
+            </p>
+            <button
+              type="button"
+              id="btn-clear-filters"
+              className="btn-secondary"
+              onClick={limpiarBusqueda}
+            >
+              Limpiar búsqueda
+            </button>
+          </div>
+
+          <div id="game-grid" className={`game-grid${sinResultados ? ' hidden' : ''}`}>
+            {visibles.map((registro) => {
+              const { entrada, juego } = registro;
+              const estiloEliminando =
+                eliminandoId === entrada.miId
+                  ? { opacity: 0, transform: 'translateY(15px)', transition: 'all 0.3s ease' }
+                  : undefined;
+
+              if (!juego) {
+                return (
+                  <div
+                    key={entrada.miId}
+                    className="game-list-card"
+                    id={`card-entry-${entrada.miId}`}
+                    style={estiloEliminando}
+                  >
+                    <div className="game-card-content">
+                      <div className="game-card-header">
+                        <div className="game-title-area">
+                          <h3>Videojuego No Disponible (ID: {entrada.idVideojuego})</h3>
+                          <span className="game-developer">
+                            El juego fue removido de la base de datos general.
+                          </span>
+                        </div>
+                      </div>
+                      <div className="game-card-actions">
+                        <button
+                          className="delete-entry-button"
+                          type="button"
+                          onClick={() => handleEliminarEntrada(entrada.miId)}
+                        >
+                          Limpiar Entrada Huérfana
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={entrada.miId}
+                  className="game-list-card"
+                  id={`card-entry-${entrada.miId}`}
+                  style={estiloEliminando}
+                >
+                  <div className="game-card-img-container">
+                    <GameImage
+                      url={juego.urlImagen}
+                      alt={juego.nombre}
+                      width={300}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                  <div className="game-card-content">
+                    <div className="game-card-header">
+                      <div className="game-title-area">
+                        <h3>{juego.nombre}</h3>
+                        <span className="game-developer" id={`dev-name-${entrada.miId}`}>
+                          {registro.desarrolladora || 'Estudio Desconocido'}
+                        </span>
+                      </div>
+                      <span className={`status-badge status-${entrada.estado}`}>
+                        {formatEstado(entrada.estado)}
+                      </span>
+                    </div>
+
+                    <div className="user-log-stats">
+                      <div className="stat-item">
+                        <span className="stat-label">Mi Nota</span>
+                        <span className="stat-value score">
+                          ★ {Number(entrada.nota ?? 0).toFixed(1)}/10
+                        </span>
+                      </div>
+                      <div className="stat-item">
+                        <span className="stat-label">Horas de Juego</span>
+                        <span className="stat-value">{String(entrada.horasJugadas)} h</span>
+                      </div>
+                    </div>
+
+                    {entrada.resenya && (
+                      <div className="game-review-box">
+                        <span className="stat-label">Mi Reseña</span>
+                        <p className="review-text">&quot;{entrada.resenya}&quot;</p>
+                      </div>
+                    )}
+
+                    <div className="game-card-actions">
+                      <button
+                        className="edit-entry-button"
+                        type="button"
+                        onClick={() => setEntradaEditando(entrada)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        className="delete-entry-button"
+                        type="button"
+                        onClick={() => handleEliminarEntrada(entrada.miId)}
+                      >
+                        Eliminar de mi lista
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </main>
+
+      <Footer />
+
+      <div
+        id="edit-modal"
+        className={`modal${entradaEditando ? '' : ' hidden'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-game-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setEntradaEditando(null);
+        }}
+      >
+        <div className="modal-content">
+          <div className="modal-header">
+            <h2 id="modal-game-title">
+              {entradaEditando ? `Editar: ${nombreEditando}` : 'Editar entrada'}
+            </h2>
+            <button
+              id="close-modal-btn"
+              className="close-modal"
+              type="button"
+              aria-label="Cerrar modal de edición"
+              onClick={() => setEntradaEditando(null)}
+            >
+              &times;
+            </button>
+          </div>
+          {entradaEditando && (
+            <EditarEntradaForm
+              key={entradaEditando.miId}
+              entrada={entradaEditando}
+              token={token}
+              onCancel={() => setEntradaEditando(null)}
+              onGuardado={(entrada) => {
+                setEntradaEditando(null);
+                cargarMiLista(entrada.idUsuario);
+              }}
+              showToast={showToast}
+            />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

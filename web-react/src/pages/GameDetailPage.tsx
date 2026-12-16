@@ -1,0 +1,373 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Footer } from '../components/Footer';
+import { Navbar } from '../components/Navbar';
+import { GameImage } from '../components/GameImage';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { apiFetch } from '../services/api';
+import { cargarUsuariosEnLote } from '../services/ficha';
+import { saveReturnUrl } from '../services/redirect';
+import type { EntradaLista, FichaJuego } from '../types/api';
+
+type EstadoBoton = 'oculto' | 'login' | 'verificando' | 'disponible' | 'anyadiendo' | 'enLista';
+
+export function GameDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { isAuthenticated, token, user, refreshProfile } = useAuth();
+  const { showToast } = useToast();
+
+  const [ficha, setFicha] = useState<FichaJuego | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [nombresAutores, setNombresAutores] = useState<Record<number, string>>({});
+  const [estadoBoton, setEstadoBoton] = useState<EstadoBoton>('oculto');
+  const [idUsuarioLista, setIdUsuarioLista] = useState<number | null>(null);
+  const cacheAutoresRef = useRef<Map<number, string>>(new Map());
+
+  // Ficha completa en UNA petición: juego + desarrolladora + reseñas + autores.
+  useEffect(() => {
+    if (!id) {
+      setCargando(false);
+      setErrorMsg('No se ha especificado ningún juego.');
+      return;
+    }
+
+    let cancelado = false;
+    setCargando(true);
+    setErrorMsg(null);
+    setFicha(null);
+    cacheAutoresRef.current = new Map();
+    setNombresAutores({});
+
+    (async () => {
+      try {
+        const response = await apiFetch(`/ficha/${encodeURIComponent(id)}`);
+        if (!response.ok) {
+          throw new Error('Error de red al intentar obtener los detalles del juego');
+        }
+        const data = (await response.json()) as FichaJuego;
+        if (!data || !data.juego) {
+          throw new Error('La ficha no contiene ningun juego');
+        }
+        if (cancelado) return;
+
+        const cache = cacheAutoresRef.current;
+        for (const autor of Array.isArray(data.autores) ? data.autores : []) {
+          if (autor && autor.miId != null) {
+            cache.set(autor.miId, autor.nombre);
+          }
+        }
+        const mapaInicial: Record<number, string> = {};
+        cache.forEach((nombre, key) => {
+          mapaInicial[key] = nombre;
+        });
+        setNombresAutores(mapaInicial);
+        setFicha(data);
+        setCargando(false);
+
+        // Compatibilidad: si la ficha no trae autores, se resuelven en un
+        // único lote (nunca una petición por reseña).
+        const resenyasConTexto = (Array.isArray(data.resenyas) ? data.resenyas : []).filter(
+          (r) => r.resenya && r.resenya.trim() !== '',
+        );
+        const idsUnicos = [...new Set(resenyasConTexto.map((r) => r.idUsuario))];
+        const faltan = idsUnicos.filter((idUsuario) => !cache.has(idUsuario));
+        if (faltan.length > 0) {
+          await cargarUsuariosEnLote(faltan, cache);
+          if (cancelado) return;
+          const actualizado: Record<number, string> = {};
+          cache.forEach((nombre, key) => {
+            actualizado[key] = nombre;
+          });
+          setNombresAutores(actualizado);
+        }
+      } catch (err) {
+        if (cancelado) return;
+        console.error(err);
+        setCargando(false);
+        setErrorMsg('Error al cargar los datos del juego.');
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [id]);
+
+  // Sesión y botón "Añadir a mi lista" — sin descodificar nunca el JWT.
+  useEffect(() => {
+    if (!id) return;
+
+    if (!isAuthenticated || !token) {
+      setIdUsuarioLista(null);
+      setEstadoBoton('login');
+      return;
+    }
+
+    let cancelado = false;
+    setEstadoBoton('verificando');
+
+    const comprobar = async () => {
+      let miIdActual = user?.miId;
+
+      if (miIdActual == null) {
+        const actualizado = await refreshProfile();
+        if (cancelado) return;
+        if (actualizado?.miId == null) {
+          setEstadoBoton('oculto');
+          return;
+        }
+        miIdActual = actualizado.miId;
+      }
+
+      try {
+        const response = await apiFetch(`/lista/${miIdActual}`, { token });
+        if (!response.ok) {
+          throw new Error('Error al obtener la lista del usuario');
+        }
+        const lista = (await response.json()) as EntradaLista[];
+        if (cancelado) return;
+        const yaAnyadido = (Array.isArray(lista) ? lista : []).some(
+          (entrada) => parseInt(String(entrada.idVideojuego), 10) === parseInt(String(id), 10),
+        );
+        setIdUsuarioLista(miIdActual);
+        setEstadoBoton(yaAnyadido ? 'enLista' : 'disponible');
+      } catch (error) {
+        console.error('Error comprobando juego en lista:', error);
+        if (cancelado) return;
+        setIdUsuarioLista(miIdActual);
+        setEstadoBoton('disponible');
+      }
+    };
+
+    comprobar();
+
+    return () => {
+      cancelado = true;
+    };
+    // user?.miId se lee al arrancar; refreshProfile actualiza la sesión sin
+    // cambiar el token, así que no debe relanzar la comprobación.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, isAuthenticated, token, refreshProfile]);
+
+  const anyadirALista = async (idUsuario: number, tok: string) => {
+    if (!id) return;
+    setEstadoBoton('anyadiendo');
+    const nuevaEntrada = {
+      horasJugadas: 0,
+      nota: 0.0,
+      resenya: '',
+      estado: 'noEmpezado',
+      idVideojuego: parseInt(id, 10),
+      idUsuario,
+      miId: 0,
+    };
+
+    try {
+      const response = await apiFetch('/lista', {
+        method: 'POST',
+        token: tok,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nuevaEntrada),
+      });
+      if (response.ok) {
+        setEstadoBoton('enLista');
+        showToast('¡Juego añadido a tu lista con éxito!', 'success');
+      } else {
+        setEstadoBoton('disponible');
+        showToast('Hubo un error al añadir el juego a tu lista. Quizás ya esté añadido.', 'error');
+      }
+    } catch (error) {
+      console.error('Error adding to list:', error);
+      setEstadoBoton('disponible');
+      showToast('Error de conexión al añadir a la lista.', 'error');
+    }
+  };
+
+  const handleAddClick = () => {
+    if (estadoBoton === 'login') {
+      saveReturnUrl(`/juego/${id}`);
+      navigate('/login');
+      return;
+    }
+    if (estadoBoton === 'disponible' && idUsuarioLista != null && token) {
+      anyadirALista(idUsuarioLista, token);
+    }
+  };
+
+  const textoBoton: Record<EstadoBoton, string> = {
+    oculto: 'Añadir a mi lista',
+    login: 'Inicia sesión para añadir',
+    verificando: 'Verificando...',
+    disponible: 'Añadir a mi lista',
+    anyadiendo: 'Añadiendo...',
+    enLista: '✓ En tu lista',
+  };
+
+  const juego = ficha?.juego;
+  const desarrolladora = ficha?.desarrolladora ?? null;
+  const resenyas = ficha?.resenyas ?? [];
+  const resenyasConTexto = resenyas.filter((r) => r.resenya && r.resenya.trim() !== '');
+
+  const notaMedia = Number(juego?.notaMedia);
+  const notaSegura = Number.isFinite(notaMedia) ? notaMedia : 0;
+  const starsOutOf5 = notaSegura / 2;
+
+  return (
+    <>
+      <a href="#game-detail-wrapper" className="skip-link">
+        Saltar al contenido principal
+      </a>
+      <Navbar title={juego?.nombre ?? 'GameBoXD'} />
+
+      {cargando && (
+        <div id="loading-state" className="loading-state">
+          Cargando datos del juego...
+        </div>
+      )}
+
+      {!cargando && errorMsg && (
+        <div id="loading-state" className="loading-state">
+          {errorMsg}
+        </div>
+      )}
+
+      {ficha && juego && !cargando && (
+        <main className="game-detail-wrapper" id="game-detail-wrapper">
+          <div className="game-col-left">
+            <GameImage
+              id="game-cover"
+              url={juego.urlImagen}
+              alt="Portada del juego"
+              className="game-cover"
+              widths={[400, 600]}
+              sizes="(max-width: 480px) 330px, 400px"
+              fetchPriority="high"
+              decoding="async"
+            />
+
+            <div className="game-tags" id="game-tags">
+              {(juego.tags ?? []).map((tag) => (
+                <Link
+                  key={tag}
+                  className="game-tag"
+                  to={`/busqueda?tag=${encodeURIComponent(tag)}`}
+                >
+                  {tag}
+                </Link>
+              ))}
+            </div>
+
+            <button
+              id="add-to-list-btn"
+              className={`add-to-list-btn${estadoBoton === 'enLista' ? ' already-in-list' : ''}`}
+              type="button"
+              disabled={
+                estadoBoton === 'oculto' ||
+                estadoBoton === 'verificando' ||
+                estadoBoton === 'anyadiendo' ||
+                estadoBoton === 'enLista'
+              }
+              style={estadoBoton === 'oculto' ? { display: 'none' } : undefined}
+              onClick={handleAddClick}
+            >
+              {textoBoton[estadoBoton]}
+            </button>
+          </div>
+
+          <div className="game-col-right">
+            <div className="game-description-box">
+              <p id="game-desc">{juego.descripcion}</p>
+            </div>
+
+            <div className="game-rating-box">
+              <h3>Valoración media</h3>
+              <div className="rating-display" id="game-rating">
+                <div className="rating-number">{notaSegura.toFixed(1)}</div>
+                <div className="rating-stars">
+                  {[1, 2, 3, 4, 5].map((i) => {
+                    const clase =
+                      starsOutOf5 >= i
+                        ? 'star filled'
+                        : starsOutOf5 >= i - 0.5
+                          ? 'star half-filled'
+                          : 'star';
+                    return <div key={i} className={clase}></div>;
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {desarrolladora && (
+              <div className="game-dev-box" id="game-dev-box">
+                <h3>Desarrolladora</h3>
+                <Link
+                  id="dev-link"
+                  to={`/busqueda?dev=${desarrolladora.miId}&devName=${encodeURIComponent(desarrolladora.nombre)}`}
+                  className="dev-link-wrapper"
+                >
+                  <div className="dev-info">
+                    <GameImage
+                      id="dev-logo"
+                      url={desarrolladora.urlImagen}
+                      alt="Logo desarrolladora"
+                      className="dev-logo"
+                      width={200}
+                      hideOnUnavailable
+                    />
+                    <div className="dev-details">
+                      <p id="dev-name" className="dev-name">
+                        {desarrolladora.nombre}
+                      </p>
+                      <p id="dev-country" className="dev-country">
+                        {desarrolladora.pais}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              </div>
+            )}
+
+            <section className="reviews-wrapper" id="reviews-wrapper">
+              <h3 className="section-title" style={{ marginLeft: 0, marginBottom: 24 }}>
+                Reseñas de la comunidad
+              </h3>
+              <div id="reviews-container" className="reviews-container">
+                {resenyasConTexto.length === 0 ? (
+                  <div className="no-reviews-msg">Aún no hay reseñas para este juego.</div>
+                ) : (
+                  resenyasConTexto.map((resenya, index) => {
+                    const safeMiId =
+                      typeof resenya.miId === 'number' && Number.isFinite(resenya.miId)
+                        ? resenya.miId
+                        : String(resenya.miId ?? '').replace(/[^0-9]/g, '');
+                    const notaResenya = Number(resenya.nota);
+                    return (
+                      <div className="review-card" key={`${resenya.miId}-${index}`}>
+                        <div className="review-rating">
+                          {(Number.isFinite(notaResenya) ? notaResenya : 0).toFixed(1)}
+                        </div>
+                        <div className="review-content">
+                          <div className="review-user-name" id={`review-username-${safeMiId}`}>
+                            {nombresAutores[resenya.idUsuario] ?? 'Cargando usuario...'}
+                          </div>
+                          <div className="review-text-content">
+                            &quot;{String(resenya.resenya ?? '')}&quot;
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </div>
+        </main>
+      )}
+
+      <Footer />
+    </>
+  );
+}

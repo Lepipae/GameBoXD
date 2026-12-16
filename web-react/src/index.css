@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   GameBoXD — tokens de diseño (extraídos de web/recursos/style.css y CSS de
+   cada sección). Ningún color genérico de Tailwind: solo los tokens reales.
+   ========================================================================== */
+@theme {
+  /* Tipografía local Inter variable (400-900), subconjunto latino */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Acento hazard y texto sobre acento */
+  --color-accent: #FF4B00;
+  --color-accent-hover: #FF6A26;
+  --color-accent-deep: #C43A00;
+  --color-hazard: #FF4B00;
+  --color-ink: #0B0B0C;
+
+  /* Estructura */
+  --color-bg: #07080A;
+  --color-surface: #0F1012;
+  --color-surface-2: #16171A;
+  --color-line: #26282C;
+  --color-line-strong: #3A3D43;
+  --color-line-hover: #4A4E55;
+  --color-text: #EDEDED;
+  --color-text-dim: #9AA0A6;
+  --color-title: #FFFFFF;
+  --color-card-title: #F8FAFC;
+  --color-body-dim: #C4C7CC;
+  --color-muted: #C2C6CC;
+  --color-placeholder: #6E747C;
+  --color-input-focus: #1C1D20;
+  --color-tag-bg: #121315;
+  --color-cover-bg: #0B0E14;
+  --color-star-empty: #334155;
+  --color-disabled: #4A5568;
+  --color-in-list-bg: #2D3748;
+  --color-danger: #FF5A5F;
+  --color-danger-active: #D63F44;
+  --color-login-error: #FF4D4D;
+  --color-login-success: #00FF66;
+  --color-gold: #FFD700;
+  --color-success: #00E676;
+
+  /* Escala de radios */
+  --radius-none: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+
+  /* Sombras */
+  --shadow-header: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --shadow-footer: 0 -8px 30px rgba(0, 0, 0, 0.4);
+  --shadow-search: 0 16px 48px rgba(0, 0, 0, 0.45);
+  --shadow-hero: 0 24px 70px rgba(0, 0, 0, 0.5);
+  --shadow-hero-image: 0 30px 80px rgba(0, 0, 0, 0.6);
+  --shadow-cover: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-login: 0 10px 40px rgba(0, 0, 0, 0.6);
+  --shadow-modal: 0 20px 40px rgba(0, 0, 0, 0.6);
+  --shadow-card-img: 0 5px 15px rgba(0, 0, 0, 0.3);
+
+  /* Breakpoints propios (Tailwind: mobile:, tablet:, wide:) */
+  --breakpoint-mobile: 600px;
+  --breakpoint-list: 650px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-detail: 800px;
+  --breakpoint-wide: 900px;
+}
+
+/* Alias con los nombres originales para el CSS porteado 1:1 */
+:root {
+  --accent: #FF4B00;
+  --accent-rgb: 255, 75, 0;
+  --accent-deep: #C43A00;
+  --ink: #0B0B0C;
+  --bg: #07080A;
+  --surface: #0F1012;
+  --surface-2: #16171A;
+  --line: #26282C;
+  --line-strong: #3A3D43;
+  --text: #EDEDED;
+  --text-dim: #9AA0A6;
+}
+
+/* Fuente Inter local */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fuentes/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Estilos compartidos y de sección porteado desde web/recursos */
+@import "./styles/shared.css";
+@import "./styles/busqueda.css";
+@import "./styles/detalle.css";
+@import "./styles/lista.css";
+@import "./styles/insertar.css";
+@import "./styles/login.css";
+@import "./styles/spa.css";

@@ -1,0 +1,31 @@
+import { Link } from 'react-router-dom';
+import type { ResumenVideojuego } from '../types/api';
+import { GameImage } from './GameImage';
+
+interface GameCardProps {
+  juego: ResumenVideojuego;
+}
+
+/** Tarjeta de resultado de búsqueda (.game-search-card). */
+export function GameCard({ juego }: GameCardProps) {
+  return (
+    <Link
+      to={`/juego/${juego.miId}`}
+      className="game-search-card"
+      title={juego.nombre}
+    >
+      <div className="card-img-container">
+        <GameImage
+          url={juego.urlImagen}
+          alt={juego.nombre}
+          widths={[200, 300]}
+          sizes="180px"
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+        />
+      </div>
+      <div className="game-card-title">{juego.nombre}</div>
+    </Link>
+  );
+}
