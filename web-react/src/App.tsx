@@ -8,6 +8,7 @@ import { SearchPage } from './pages/SearchPage';
 import { GameDetailPage } from './pages/GameDetailPage';
 import { MyListPage } from './pages/MyListPage';
 import { InsertGamePage } from './pages/InsertGamePage';
+import CRTWarp from './components/CRTWarp';
 import { routerBasename } from './utils/basePath';
 
 export function AppRoutes() {
@@ -40,12 +41,44 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter basename={routerBasename()}>
-      <AuthProvider>
-        <ToastProvider>
-          <AppRoutes />
-        </ToastProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <>
+      <div className="app-background" aria-hidden="true">
+        <CRTWarp
+          color="#C43A00"
+          backgroundColor="#07080A"
+          mask="aperture"
+          speed={0.3}
+          waveAmplitude={0.3}
+          waveFrequency={2.4}
+          levels={3}
+          columns={80}
+          persistence={0.42}
+          curvature={0.25}
+          scanlineStrength={0.45}
+          scanlineFrequency={200}
+          maskStrength={0.18}
+          bloom={0.9}
+          bloomRadius={0.9}
+          rgbShift={0.002}
+          noise={0.06}
+          flicker={0.08}
+          interference={0.12}
+          vignette={0.55}
+          brightness={0.55}
+          mouseReact
+          mouseStrength={0.28}
+          changeOnClick={false}
+          dpr={1.5}
+          fps={30}
+        />
+      </div>
+      <BrowserRouter basename={routerBasename()}>
+        <AuthProvider>
+          <ToastProvider>
+            <AppRoutes />
+          </ToastProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </>
   );
 }
