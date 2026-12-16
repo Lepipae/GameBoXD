@@ -455,19 +455,28 @@ img {
     overflow: hidden;
 }
 
-/* Franja hazard: la firma del panel principal */
+/* Franja hazard: la firma del panel principal. Las rayas se desplazan un
+   periodo horizontal completo (24px * sqrt(2) ≈ 33.94px para 45°), así el
+   bucle es continuo y produce el efecto de tornillo girando. */
 .hero-section::before {
     content: '';
     position: absolute;
     top: 0;
     left: 0;
-    right: 0;
+    width: calc(100% + 33.9411px);
     height: 6px;
     background: repeating-linear-gradient(45deg,
             var(--accent) 0 12px,
             transparent 12px 24px);
+    animation: hazardScrew 1.2s linear infinite;
+    will-change: transform;
     pointer-events: none;
     z-index: 0;
+}
+
+@keyframes hazardScrew {
+    from { transform: translateX(-33.9411px); }
+    to   { transform: translateX(0); }
 }
 
 .hero-left,
@@ -514,7 +523,8 @@ img {
         scroll-behavior: auto;
     }
 
-    .hero-arrows {
+    .hero-arrows,
+    .hero-section::before {
         animation: none;
     }
 }
