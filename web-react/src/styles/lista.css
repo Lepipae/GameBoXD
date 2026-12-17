@@ -958,3 +958,42 @@
     color: var(--ink);
 }
 }
+
+@layer spa-lista {
+/* Ajustes para que el bloque de formularios del modal conserve los estilos de
+   miListaStyle.css aunque insertarStyle.css también esté cargado. */
+#edit-game-form .form-group {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+#edit-game-form .form-group label {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+}
+
+#edit-game-form input[type="number"],
+#edit-game-form textarea {
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 12px 16px;
+  font-size: 16px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  width: 100%;
+}
+
+#edit-game-form textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+/* El estado del modal no debe heredar el margen de insertarStyle */
+.modal .status-options {
+  margin-top: 5px;
+}
+}

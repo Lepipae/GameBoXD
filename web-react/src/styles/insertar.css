@@ -351,3 +351,16 @@
     .game-preview-img-container { width: 110px; }
 }
 }
+
+@layer spa-insertar {
+/* Miniaturas de vista previa en insertar: el placeholder y la imagen se
+   alternan sin romper el layout original */
+.dev-logo-placeholder,
+.game-img-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+}

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useMemo, useState, type CSSProperties } from 'react';
 import {
   IMAGEN_PLACEHOLDER,
   construirSrcSet,
@@ -73,13 +73,11 @@ function GameImageBase({
     return 'original';
   };
 
-  const [stage, setStage] = useState<Stage>(initialStage);
-
-  useEffect(() => {
-    setStage(initialStage());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, width, height, widthsKey, hideOnUnavailable]);
-
+  // El estado de respaldo se asocia a las props actuales: si cambian, la imagen
+  // vuelve sola a la etapa inicial sin un efecto ni un render extra por montaje.
+  const stageKey = `${String(url ?? '')}\u0000${width}\u0000${height ?? ''}\u0000${widthsKey}\u0000${hideOnUnavailable ? '1' : '0'}`;
+  const [fallback, setFallback] = useState<{ key: string; stage: Stage } | null>(null);
+  const stage = fallback?.key === stageKey ? fallback.stage : initialStage();
   if (stage === 'hidden') {
     return <img alt={alt} id={id} className={className} style={{ ...style, display: 'none' }} />;
   }
@@ -108,12 +106,12 @@ function GameImageBase({
   const handleError = () => {
     if (stage === 'responsive' || stage === 'optimized') {
       if (original && ((stage === 'responsive' && srcSet) || optimized !== original)) {
-        setStage('original');
+        setFallback({ key: stageKey, stage: 'original' });
         return;
       }
     }
     if (stage === 'placeholder') return;
-    setStage(hideOnUnavailable ? 'hidden' : 'placeholder');
+    setFallback({ key: stageKey, stage: hideOnUnavailable ? 'hidden' : 'placeholder' });
   };
 
   const priorityAttrs = fetchPriority

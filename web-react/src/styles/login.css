@@ -87,15 +87,46 @@
     transition: background-color 0.2s ease, color 0.2s ease;
     text-transform: uppercase;
     letter-spacing: 0.10em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
 }
 
-.auth-button:hover {
+.auth-button:hover:not(:disabled) {
     background-color: #FF6A26;
 }
 
-.auth-button:active {
+.auth-button:active:not(:disabled) {
     background-color: var(--accent-deep);
     color: #FFFFFF;
+}
+
+.auth-button:disabled {
+    opacity: 0.75;
+    cursor: wait;
+}
+
+.auth-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(11, 11, 12, 0.3);
+    border-top-color: var(--ink);
+    border-radius: 50%;
+    animation: authSpin 0.7s linear infinite;
+    flex: 0 0 auto;
+}
+
+@keyframes authSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-spinner {
+        animation: none;
+    }
 }
 
 .error-msg {

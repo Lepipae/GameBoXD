@@ -8,6 +8,9 @@ import { apiFetch } from '../services/api';
 import { assetUrl } from '../utils/basePath';
 import type { ResumenVideojuego } from '../types/api';
 
+const RECOMMENDATION_WIDTHS = [200, 260, 300];
+const RECOMMENDATION_SIZES = '(max-width: 600px) 100vw, (max-width: 900px) 45vw, 260px';
+
 export function HomePage() {
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -142,8 +145,8 @@ export function HomePage() {
                         url={juego.urlImagen}
                         alt={juego.nombre}
                         title={juego.nombre}
-                        widths={[200, 260, 300]}
-                        sizes="(max-width: 600px) 100vw, (max-width: 900px) 45vw, 260px"
+                        widths={RECOMMENDATION_WIDTHS}
+                        sizes={RECOMMENDATION_SIZES}
                         loading={index === 0 ? 'eager' : 'lazy'}
                         decoding="async"
                         fetchPriority="low"

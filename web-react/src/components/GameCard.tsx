@@ -7,6 +7,8 @@ interface GameCardProps {
   juego: ResumenVideojuego;
 }
 
+const CARD_WIDTHS = [200, 300];
+
 /** Tarjeta de resultado de búsqueda (.game-search-card). */
 export const GameCard = memo(function GameCard({ juego }: GameCardProps) {
   return (
@@ -19,7 +21,7 @@ export const GameCard = memo(function GameCard({ juego }: GameCardProps) {
         <GameImage
           url={juego.urlImagen}
           alt={juego.nombre}
-          widths={[200, 300]}
+          widths={CARD_WIDTHS}
           sizes="180px"
           loading="lazy"
           decoding="async"

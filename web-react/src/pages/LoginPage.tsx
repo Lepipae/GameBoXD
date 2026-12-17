@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +15,8 @@ export function LoginPage() {
   const [loginNombre, setLoginNombre] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const loginInFlight = useRef(false);
 
   const [regNombre, setRegNombre] = useState('');
   const [regPassword, setRegPassword] = useState('');
@@ -23,12 +25,16 @@ export function LoginPage() {
 
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
+    if (loginInFlight.current) return;
     setLoginError('');
 
     if (!loginNombre || !loginPassword) {
       setLoginError('Usuario y contraseña son requeridos.');
       return;
     }
+
+    loginInFlight.current = true;
+    setIsLoggingIn(true);
 
     try {
       const session = await login(loginNombre, loginPassword);
@@ -42,6 +48,9 @@ export function LoginPage() {
     } catch (error) {
       console.error('Error in login:', error);
       setLoginError('Error de conexión con el servidor.');
+    } finally {
+      loginInFlight.current = false;
+      setIsLoggingIn(false);
     }
   };
 
@@ -116,8 +125,20 @@ export function LoginPage() {
                 onChange={(event) => setLoginPassword(event.target.value)}
               />
             </div>
-            <button type="submit" className="auth-button">
-              Entrar
+            <button
+              type="submit"
+              className="auth-button"
+              disabled={isLoggingIn}
+              aria-busy={isLoggingIn}
+            >
+              {isLoggingIn ? (
+                <>
+                  <span className="auth-spinner" aria-hidden="true" />
+                  Iniciando sesión…
+                </>
+              ) : (
+                'Entrar'
+              )}
             </button>
             <div id="login-error" className="error-msg" role="alert">
               {loginError}

@@ -13,6 +13,8 @@ import '../styles/detalle.css';
 
 type EstadoBoton = 'oculto' | 'login' | 'verificando' | 'disponible' | 'anyadiendo' | 'enLista';
 
+const COVER_WIDTHS = [400, 600];
+
 export function GameDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -243,7 +245,7 @@ export function GameDetailPage() {
               url={juego.urlImagen}
               alt="Portada del juego"
               className="game-cover"
-              widths={[400, 600]}
+              widths={COVER_WIDTHS}
               sizes="(max-width: 480px) 330px, 400px"
               fetchPriority="high"
               decoding="async"

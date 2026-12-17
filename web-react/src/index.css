@@ -1,8 +1,8 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 
 /* Orden fijo de capas: aunque el CSS de cada ruta se cargue de forma diferida
    y en cualquier orden, la cascada equivale a la del orden original. */
-@layer shared, busqueda, detalle, lista, insertar, login, spa;
+@layer shared, busqueda, detalle, lista, insertar, login, spa, spa-busqueda, spa-detalle, spa-lista, spa-insertar;
 
 /* ==========================================================================
    GameBoXD — tokens de diseño (extraídos de web/recursos/style.css y CSS de

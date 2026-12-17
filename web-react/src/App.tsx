@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { getToken } from './services/session';
 import { HomePage } from './pages/HomePage';
 import { routerBasename } from './utils/basePath';
 
@@ -123,8 +124,12 @@ export default function App() {
       void import('./pages/SearchPage');
       void import('./pages/GameDetailPage');
       void import('./pages/LoginPage');
-      void import('./pages/MyListPage');
-      void import('./pages/InsertGamePage');
+      // Las rutas protegidas no se piden sin sesión: el visitante anónimo no
+      // puede abrirlas y ProtectedRoute redirige a /login sin cargarlas.
+      if (getToken()) {
+        void import('./pages/MyListPage');
+        void import('./pages/InsertGamePage');
+      }
     }, 2500);
   }, []);
 
