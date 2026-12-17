@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Controlador de la clase videojuego que interactua con la clase
@@ -224,8 +226,52 @@ public class VideojuegoController {
      * @return              Objeto guardado
      */
     @PostMapping
+    @PreAuthorize("hasRole('administrador')")
     public Videojuego guardar(@Valid @RequestBody Videojuego videojuego) {
         return videojuegoService.guardar(videojuego);
+    }
+
+    /**
+     * Modifica la ficha de un videojuego existente. Solo puede usarlo un
+     * administrador: se comprueba aquí con {@code @PreAuthorize} además del
+     * filtro web, de modo que un usuario normal recibe 403 aunque conozca la
+     * URL y envíe su token.
+     *
+     * <p>El {@code id} de Mongo, el {@code miId}, las fechas y el resto de
+     * campos internos se conservan: solo se actualizan los datos editables de
+     * la ficha.</p>
+     *
+     * @param miId    Id interno del videojuego que se quiere modificar.
+     * @param cambios Campos editables recibidos en el cuerpo.
+     * @return Ficha actualizada.
+     */
+    @PutMapping("/{miId}")
+    @PreAuthorize("hasRole('administrador')")
+    public Videojuego actualizar(@PathVariable long miId, @Valid @RequestBody Videojuego cambios) {
+        double nota = cambios.getNotaMedia();
+        if (Double.isNaN(nota) || nota < 0 || nota > 10) {
+            throw new IllegalArgumentException("La nota media debe estar entre 0 y 10");
+        }
+
+        Videojuego existente = videojuegoService.obtenerPorId(miId);
+        if (existente == null) {
+            throw new RecursoNoEncontradoException("No existe ningun videojuego con el id " + miId);
+        }
+
+        existente.setNombre(cambios.getNombre());
+        existente.setDescripcion(cambios.getDescripcion());
+        existente.setUrlImagen(cambios.getUrlImagen());
+        existente.setNotaMedia(nota);
+        existente.setIdDesarrolladora(cambios.getIdDesarrolladora());
+        List<String> tags = cambios.getTags() == null ? List.of() : cambios.getTags().stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(tag -> !tag.isEmpty())
+                .distinct()
+                .toList();
+        existente.setTags(tags);
+
+        return videojuegoService.guardar(existente);
     }
 
     /**

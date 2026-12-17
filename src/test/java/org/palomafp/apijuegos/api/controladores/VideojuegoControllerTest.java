@@ -91,6 +91,63 @@ class VideojuegoControllerTest {
         verify(videojuegoService, times(1)).guardar(v);
     }
 
+    /**
+     * La edición de ficha conserva id de Mongo y miId, y actualiza solo los
+     * campos editables (con tags limpios, sin vacíos ni duplicados).
+     */
+    @Test
+    void actualizarModificaSoloLosCamposEditables() {
+        Videojuego existente = new Videojuego();
+        existente.setId("mongo-id");
+        existente.setMiId(5L);
+        existente.setNombre("Viejo");
+
+        Videojuego cambios = new Videojuego();
+        cambios.setNombre("Nuevo");
+        cambios.setDescripcion("Nueva descripcion");
+        cambios.setUrlImagen("https://x.com/a.png");
+        cambios.setNotaMedia(8.5);
+        cambios.setIdDesarrolladora(3);
+        cambios.setTags(Arrays.asList(" RPG ", "", "RPG", "Accion"));
+
+        when(videojuegoService.obtenerPorId(5L)).thenReturn(existente);
+        when(videojuegoService.guardar(existente)).thenReturn(existente);
+
+        Videojuego result = videojuegoController.actualizar(5L, cambios);
+
+        assertNotNull(result);
+        assertEquals("mongo-id", result.getId());
+        assertEquals(5L, result.getMiId());
+        assertEquals("Nuevo", result.getNombre());
+        assertEquals("Nueva descripcion", result.getDescripcion());
+        assertEquals(8.5, result.getNotaMedia());
+        assertEquals(3, result.getIdDesarrolladora());
+        assertEquals(List.of("RPG", "Accion"), result.getTags());
+        verify(videojuegoService, times(1)).guardar(existente);
+    }
+
+    @Test
+    void actualizarConNotaFueraDeRangoLanzaError() {
+        Videojuego cambios = new Videojuego();
+        cambios.setNombre("Nuevo");
+        cambios.setNotaMedia(11);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> videojuegoController.actualizar(5L, cambios));
+        verify(videojuegoService, never()).guardar(any());
+    }
+
+    @Test
+    void actualizarInexistenteLanzaNoEncontrado() {
+        Videojuego cambios = new Videojuego();
+        cambios.setNombre("Nuevo");
+        cambios.setNotaMedia(8);
+        when(videojuegoService.obtenerPorId(99L)).thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> videojuegoController.actualizar(99L, cambios));
+    }
+
     @Test
     void borrarVideojuego() {
         doNothing().when(videojuegoService).borrarVideojuego(1L);

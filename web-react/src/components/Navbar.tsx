@@ -12,7 +12,8 @@ interface NavbarProps {
 }
 
 export const Navbar = memo(function Navbar({ variant = 'standard', title }: NavbarProps) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const esAdmin = user?.rol === 'administrador';
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -111,10 +112,18 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
           ) : null}
         </Link>
 
-        {isAuthenticated && (
+        {isAuthenticated && esAdmin && (
           <Link to="/insertar" id="link-insertar" className="nav-button-link">
             <span id="btn-insertar" className="nav-button">
               Añadir juego
+            </span>
+          </Link>
+        )}
+
+        {isAuthenticated && esAdmin && (
+          <Link to="/admin" id="link-admin" className="nav-button-link">
+            <span id="btn-admin" className="nav-button">
+              Admin
             </span>
           </Link>
         )}

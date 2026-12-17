@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { getToken } from './services/session';
+import { getCurrentUser, getToken } from './services/session';
 import { HomePage } from './pages/HomePage';
 import { routerBasename } from './utils/basePath';
 
@@ -22,6 +22,12 @@ const MyListPage = lazy(() =>
 );
 const InsertGamePage = lazy(() =>
   import('./pages/InsertGamePage').then((module) => ({ default: module.InsertGamePage })),
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })),
+);
+const AdminGameEditPage = lazy(() =>
+  import('./pages/AdminGameEditPage').then((module) => ({ default: module.AdminGameEditPage })),
 );
 
 type IdleWindow = Window & {
@@ -60,6 +66,22 @@ export function AppRoutes() {
           element={
             <ProtectedRoute requireAdmin>
               <InsertGamePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requireAdmin>
+              <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/juego/:id"
+          element={
+            <ProtectedRoute requireAdmin>
+              <AdminGameEditPage />
             </ProtectedRoute>
           }
         />
@@ -128,7 +150,12 @@ export default function App() {
       // puede abrirlas y ProtectedRoute redirige a /login sin cargarlas.
       if (getToken()) {
         void import('./pages/MyListPage');
-        void import('./pages/InsertGamePage');
+        const usuario = getCurrentUser();
+        if (usuario?.rol === 'administrador') {
+          void import('./pages/InsertGamePage');
+          void import('./pages/AdminPage');
+          void import('./pages/AdminGameEditPage');
+        }
       }
     }, 2500);
   }, []);

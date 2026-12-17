@@ -59,7 +59,8 @@ class AuthControllerTest {
                         .content("""
                                 {"nombre": "jugador", "contrasenia": "%s"}""".formatted(CONTRASENA)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.jwt").isNotEmpty());
+                .andExpect(jsonPath("$.jwt").isNotEmpty())
+                .andExpect(jsonPath("$.rol").value("usuarioNormal"));
     }
 
     @Test

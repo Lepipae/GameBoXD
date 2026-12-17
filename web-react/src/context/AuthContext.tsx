@@ -69,6 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             miId: userProfile.miId,
             nombre: userProfile.nombre,
             urlImagen: userProfile.urlImagen ?? null,
+            // El backend devuelve el rol del propio usuario en el login; el
+            // perfil público no lo expone y el JWT nunca se decodifica aquí.
+            ...(data.rol ? { rol: data.rol } : {}),
           };
         }
       } catch (profileError) {

@@ -133,10 +133,11 @@ public class SecurityConfig {
                         // ---------------------------------------------------------
                         // TODO LO DEMÁS REQUIERE TOKEN
                         // ---------------------------------------------------------
-                        // Incluye las escrituras (POST de juegos y desarrolladoras) y
-                        // toda la gestión de listas. Los endpoints destructivos y el
-                        // listado de usuarios se restringen aún más con @PreAuthorize
-                        // en cada método (@EnableMethodSecurity).
+                        // Incluye toda la gestión de listas. Las escrituras del
+                        // catálogo (POST/PUT de juegos y POST de desarrolladoras),
+                        // los borrados y la administración se restringen además con
+                        // @PreAuthorize("hasRole('administrador')") en cada método
+                        // (@EnableMethodSecurity).
                         .anyRequest().authenticated()
                 )
                 // Indicamos que queremos manejar sesiones de forma Stateless (Sin Guardar Sesión en el servidor)

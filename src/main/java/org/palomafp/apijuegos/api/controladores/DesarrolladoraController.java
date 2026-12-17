@@ -148,6 +148,7 @@ public class DesarrolladoraController {
      * @return                  Objeto guardado
      */
     @PostMapping
+    @PreAuthorize("hasRole('administrador')")
     public Desarrolladora guardar(@Valid @RequestBody Desarrolladora desarrolladora) {
         return desarrolladoraService.guardar(desarrolladora);
     }

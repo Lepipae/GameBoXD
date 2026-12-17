@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -176,18 +177,52 @@ class AutorizacionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Un usuario normal puede crear un juego")
-    void usuarioNormalCreaVideojuego() throws Exception {
+    @DisplayName("Un usuario normal NO puede crear un juego")
+    void usuarioNormalNoCreaVideojuego() throws Exception {
         var token = tokenPara("normal", MI_ID_PROPIO, Rol.usuarioNormal);
 
-        // Llega al controlador: lo que devuelve depende de los repositorios simulados.
         mockMvc.perform(post("/api/videojuegos")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"nombre":"X"}"""))
-                .andExpect(result -> assertNotEquals(
-                        401, result.getResponse().getStatus(), "No debe responder 401"));
+                                {"nombre":"X","notaMedia":8,"idDesarrolladora":1}"""))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Un usuario normal NO puede modificar la ficha de un juego")
+    void usuarioNormalNoEditaVideojuego() throws Exception {
+        var token = tokenPara("normal", MI_ID_PROPIO, Rol.usuarioNormal);
+
+        mockMvc.perform(put("/api/videojuegos/1")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"X","notaMedia":8,"idDesarrolladora":1}"""))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Anonimo NO puede modificar la ficha de un juego")
+    void anonimoNoEditaVideojuego() throws Exception {
+        mockMvc.perform(put("/api/videojuegos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"X","notaMedia":8,"idDesarrolladora":1}"""))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Un usuario normal NO puede crear una desarrolladora")
+    void usuarioNormalNoCreaDesarrolladora() throws Exception {
+        var token = tokenPara("normal", MI_ID_PROPIO, Rol.usuarioNormal);
+
+        mockMvc.perform(post("/api/desarrolladoras")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"Estudio X","pais":"Espana"}"""))
+                .andExpect(status().isForbidden());
     }
 
     // ------------------------------------------------------------------

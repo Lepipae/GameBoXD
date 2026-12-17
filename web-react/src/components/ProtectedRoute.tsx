@@ -6,9 +6,9 @@ import { saveReturnUrl } from '../services/redirect';
 interface ProtectedRouteProps {
   children: ReactNode;
   /**
-   * Si la sesión incluye el rol (el backend actual no lo expone en el perfil
-   * público), exige administrador. Sin rol en sesión deja pasar: la API valida
-   * el permiso real de escritura con el token.
+   * Exige que la sesión tenga rol administrador. Si falta el rol o es otro,
+   * redirige a la portada sin mostrar la vista. La API valida igualmente el
+   * permiso en cada petición, así que esto es solo la primera barrera.
    */
   requireAdmin?: boolean;
 }
@@ -28,7 +28,7 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
     return <Navigate to="/login" replace />;
   }
 
-  if (requireAdmin && user?.rol && user.rol !== 'administrador') {
+  if (requireAdmin && user?.rol !== 'administrador') {
     return <Navigate to="/" replace />;
   }
 

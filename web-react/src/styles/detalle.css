@@ -176,6 +176,30 @@
     transform: none;
 }
 
+/* Acceso a la edición de ficha: solo se renderiza para administradores. */
+.admin-edit-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 12px 24px;
+    background-color: var(--surface-2);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.admin-edit-btn:hover {
+    background-color: var(--accent);
+    color: var(--ink);
+}
+
 .game-dev-box {
     background: var(--surface-2);
     border-radius: var(--radius-md);
@@ -367,7 +391,8 @@
         width: 100%;
     }
 
-    .add-to-list-btn {
+    .add-to-list-btn,
+    .admin-edit-btn {
         min-height: 48px;
     }
 

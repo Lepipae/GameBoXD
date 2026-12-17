@@ -210,6 +210,7 @@ export function GameDetailPage() {
   };
 
   const juego = ficha?.juego;
+  const esAdmin = user?.rol === 'administrador';
   const desarrolladora = ficha?.desarrolladora ?? null;
   const resenyas = ficha?.resenyas ?? [];
   const resenyasConTexto = resenyas.filter((r) => r.resenya && r.resenya.trim() !== '');
@@ -278,6 +279,16 @@ export function GameDetailPage() {
             >
               {textoBoton[estadoBoton]}
             </button>
+
+            {esAdmin && (
+              <Link
+                to={`/admin/juego/${juego.miId}`}
+                id="link-editar-ficha"
+                className="admin-edit-btn"
+              >
+                Editar ficha
+              </Link>
+            )}
           </div>
 
           <div className="game-col-right">

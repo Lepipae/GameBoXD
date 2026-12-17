@@ -14,9 +14,10 @@ export interface AuthRequest {
   contrasenia: string;
 }
 
-/** Respuesta 200 de POST /api/auth/login (AuthResponse.java) */
+/** Respuesta 200 de POST /api/auth/login (AuthResponse.java). `rol` viaja desde el backend para saber qué vistas mostrar. */
 export interface AuthResponse {
   jwt: string;
+  rol?: Rol;
 }
 
 /** Cuerpo común de todos los errores (RespuestaError.java) */
@@ -161,6 +162,16 @@ export interface VideojuegoPayload {
   nombre: string;
   descripcion: string;
   urlImagen: string;
+  notaMedia: number;
+  idDesarrolladora: number;
+  tags: string[];
+}
+
+/** Payload de PUT /api/videojuegos/{miId} (solo administradores) */
+export interface VideojuegoEdicionPayload {
+  nombre: string;
+  descripcion: string;
+  urlImagen: string | null;
   notaMedia: number;
   idDesarrolladora: number;
   tags: string[];

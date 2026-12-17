@@ -61,9 +61,18 @@ public class AuthController {
         // segunda consulta a MongoDB por login.
         UserDetails userDetails = (UserDetails) autenticacion.getPrincipal();
 
+        // Extraemos el rol de las autoridades ya cargadas en la autenticación
+        // (sin volver a consultar la base de datos).
+        String rol = autenticacion.getAuthorities().stream()
+                .map(autoridad -> autoridad.getAuthority())
+                .filter(autoridad -> autoridad.startsWith("ROLE_"))
+                .map(autoridad -> autoridad.substring("ROLE_".length()))
+                .findFirst()
+                .orElse(null);
+
         // Generamos la cadena del Token con nuestro JwtUtil y la devolvemos envuelta en un
         // objeto JSON. El cliente deberá guardarse este token y enviarlo en la cabecera
         // "Authorization: Bearer <token>".
-        return ResponseEntity.ok(new AuthResponse(jwtUtil.generateToken(userDetails)));
+        return ResponseEntity.ok(new AuthResponse(jwtUtil.generateToken(userDetails), rol));
     }
 }
