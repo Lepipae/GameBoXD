@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import type { ResumenVideojuego } from '../types/api';
 import { GameImage } from './GameImage';
@@ -7,7 +8,7 @@ interface GameCardProps {
 }
 
 /** Tarjeta de resultado de búsqueda (.game-search-card). */
-export function GameCard({ juego }: GameCardProps) {
+export const GameCard = memo(function GameCard({ juego }: GameCardProps) {
   return (
     <Link
       to={`/juego/${juego.miId}`}
@@ -28,4 +29,4 @@ export function GameCard({ juego }: GameCardProps) {
       <div className="game-card-title">{juego.nombre}</div>
     </Link>
   );
-}
+});

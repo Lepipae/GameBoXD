@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../services/api';
 import { clearReturnUrl, getLoginRedirectUrl, getReturnUrl } from '../services/redirect';
 import type { RegistroPayload } from '../types/api';
+import '../styles/login.css';
 
 export function LoginPage() {
   const { login } = useAuth();

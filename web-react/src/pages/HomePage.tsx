@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
@@ -10,7 +10,7 @@ import type { ResumenVideojuego } from '../types/api';
 
 export function HomePage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [hero, setHero] = useState<ResumenVideojuego | null>(null);
   const [recomendaciones, setRecomendaciones] = useState<ResumenVideojuego[]>([]);
   const [errorRed, setErrorRed] = useState(false);
@@ -59,10 +59,10 @@ export function HomePage() {
     };
   }, []);
 
-  const buscar = () => {
-    const texto = query.trim();
-    if (texto) {
-      navigate(`/busqueda?q=${encodeURIComponent(texto)}`);
+  const buscar = (texto: string) => {
+    const limpio = texto.trim();
+    if (limpio) {
+      navigate(`/busqueda?q=${encodeURIComponent(limpio)}`);
     }
   };
 
@@ -80,7 +80,7 @@ export function HomePage() {
               className="search-icon-wrapper"
               type="button"
               aria-label="Buscar"
-              onClick={buscar}
+              onClick={() => buscar(searchInputRef.current?.value ?? '')}
             >
               <img src={assetUrl('/img/search.svg')} alt="" />
             </button>
@@ -89,10 +89,9 @@ export function HomePage() {
               className="search-input"
               placeholder="Encuentra tus juegos favoritos"
               aria-label="Buscar videojuegos"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              ref={searchInputRef}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') buscar();
+                if (event.key === 'Enter') buscar(event.currentTarget.value);
               }}
             />
           </div>

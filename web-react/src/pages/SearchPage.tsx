@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
@@ -10,6 +10,7 @@ import { apiFetch } from '../services/api';
 import { tieneUrlImagen } from '../services/imagenes';
 import { assetUrl } from '../utils/basePath';
 import type { PaginaVideojuegos, ResumenVideojuego } from '../types/api';
+import '../styles/busqueda.css';
 
 export const PAGE_SIZE = 24;
 
@@ -153,7 +154,7 @@ export function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, recargaToken]);
 
-  const cargarMas = async () => {
+  const cargarMas = useCallback(async () => {
     if (cargandoRef.current || page + 1 >= totalPages) return;
     const busqueda = ultimaBusquedaRef.current;
     const siguiente = page + 1;
@@ -182,7 +183,7 @@ export function SearchPage() {
       cargandoRef.current = false;
       setCargandoMas(false);
     }
-  };
+  }, [page, totalPages]);
 
   const buscar = (texto: string) => {
     navigate(`/busqueda?q=${encodeURIComponent(texto.trim())}`);

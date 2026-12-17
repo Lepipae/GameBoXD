@@ -93,6 +93,7 @@ interface Target {
 interface Program {
   program: WebGLProgram;
   uniforms: Record<string, WebGLUniformLocation | null>;
+  cache: Record<string, number | number[]>;
 }
 
 interface WarpState {
@@ -408,17 +409,27 @@ const parseColor = (value: string, fallback: RGB): RGB | null => {
   return [Number(match[1]) / 255, Number(match[2]) / 255, Number(match[3]) / 255];
 };
 
+const seedCache = new Map<number, [number, number, number, number]>();
+
 const seedFor = (channel: number): [number, number, number, number] => {
+  const cached = seedCache.get(channel);
+  if (cached) return cached;
   const a = Math.sin(channel * 12.9898 + 1.7) * 43758.5453;
   const b = Math.sin(channel * 78.233 + 4.1) * 24634.6345;
   const c = Math.sin(channel * 37.719 + 2.9) * 17431.7731;
   const d = Math.sin(channel * 91.113 + 0.3) * 31337.1337;
   const f = (v: number) => (v - Math.floor(v)) * TAU;
-  return channel === 0 ? [0, 0, 0, 0] : [f(a), f(b), f(c), f(d)];
+  const value: [number, number, number, number] =
+    channel === 0 ? [0, 0, 0, 0] : [f(a), f(b), f(c), f(d)];
+  seedCache.set(channel, value);
+  return value;
 };
 
+const INTRO_DONE: [number, number, number] = [1, 1, 1];
+const ZERO_RGB: RGB = [0, 0, 0];
+
 const introAt = (t: number): [number, number, number] => {
-  if (t >= INTRO_SECONDS) return [1, 1, 1];
+  if (t >= INTRO_SECONDS) return INTRO_DONE;
   const reveal = smooth(clamp(t / INTRO_SECONDS, 0, 1));
   const warm = smooth(clamp(t / 0.6, 0, 1));
   const focus = smooth(clamp((t - 0.15) / (INTRO_SECONDS - 0.15), 0, 1));
@@ -461,7 +472,7 @@ const createProgram = (
   names.forEach((name) => {
     uniforms[name] = gl.getUniformLocation(program, name);
   });
-  return { program, uniforms };
+  return { program, uniforms, cache: {} };
 };
 
 const createTarget = (gl: WebGL2RenderingContext, width: number, height: number): Target => {
@@ -486,9 +497,6 @@ const deleteTarget = (gl: WebGL2RenderingContext, target: Target | null | undefi
   gl.deleteTexture(target.texture);
   gl.deleteFramebuffer(target.framebuffer);
 };
-
-const prefersReduced = () =>
-  typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
 export default function CRTWarp({
   color = '#c755f7',
@@ -577,8 +585,11 @@ export default function CRTWarp({
     const canvas = document.createElement('canvas');
     canvas.className = CANVAS;
     container.appendChild(canvas);
+    // El shader pinta un fondo opaco cuando hay backgroundColor: pedir un
+    // canvas sin canal alfa evita blending innecesario en el compositor.
+    const opaqueCanvas = settingsRef.current.paper !== null;
     const gl = canvas.getContext('webgl2', {
-      alpha: true,
+      alpha: !opaqueCanvas,
       antialias: false,
       depth: false,
       stencil: false,
@@ -642,6 +653,17 @@ export default function CRTWarp({
       return undefined;
     }
 
+    // Las unidades de textura de cada programa son fijas: se asignan una vez.
+    gl.useProgram(content.program);
+    gl.uniform1i(content.uniforms.uPrevious, 0);
+    gl.useProgram(glowSource.program);
+    gl.uniform1i(glowSource.uniforms.uContent, 0);
+    gl.useProgram(blur.program);
+    gl.uniform1i(blur.uniforms.uSource, 0);
+    gl.useProgram(display.program);
+    gl.uniform1i(display.uniforms.uContent, 0);
+    gl.uniform1i(display.uniforms.uGlow, 1);
+
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const buffer = gl.createBuffer();
@@ -698,11 +720,11 @@ export default function CRTWarp({
       }
     };
 
-    const resize = () => {
+    const resize = (cssWidth?: number, cssHeight?: number) => {
       const s = settingsRef.current;
       const ratio = Math.min(window.devicePixelRatio || 1, s.dpr);
-      const width = Math.max(1, Math.round(container.clientWidth * ratio));
-      const height = Math.max(1, Math.round(container.clientHeight * ratio));
+      const width = Math.max(1, Math.round((cssWidth ?? container.clientWidth) * ratio));
+      const height = Math.max(1, Math.round((cssHeight ?? container.clientHeight) * ratio));
       state.pixel = ratio;
       if (width === state.width && height === state.height) return;
       state.quiet = 0;
@@ -718,14 +740,82 @@ export default function CRTWarp({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
-    const bindTexture = (
-      unit: number,
-      texture: WebGLTexture,
-      location: WebGLUniformLocation | null,
-    ) => {
+    const bindTexture = (unit: number, texture: WebGLTexture) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.uniform1i(location, unit);
+    };
+
+    // Caché de uniforms: evita decenas de llamadas WebGL por fotograma para
+    // valores que no cambian (colores, máscara, parámetros de la escena).
+    const uniform1f = (program: Program, name: string, value: number) => {
+      if (program.cache[name] === value) return;
+      program.cache[name] = value;
+      gl.uniform1f(program.uniforms[name], value);
+    };
+    const uniform1i = (program: Program, name: string, value: number) => {
+      if (program.cache[name] === value) return;
+      program.cache[name] = value;
+      gl.uniform1i(program.uniforms[name], value);
+    };
+    const uniform2f = (program: Program, name: string, x: number, y: number) => {
+      const cached = program.cache[name];
+      if (Array.isArray(cached) && cached[0] === x && cached[1] === y) return;
+      if (Array.isArray(cached)) {
+        cached[0] = x;
+        cached[1] = y;
+      } else {
+        program.cache[name] = [x, y];
+      }
+      gl.uniform2f(program.uniforms[name], x, y);
+    };
+    const uniform3f = (program: Program, name: string, x: number, y: number, z: number) => {
+      const cached = program.cache[name];
+      if (Array.isArray(cached) && cached[0] === x && cached[1] === y && cached[2] === z) return;
+      if (Array.isArray(cached)) {
+        cached[0] = x;
+        cached[1] = y;
+        cached[2] = z;
+      } else {
+        program.cache[name] = [x, y, z];
+      }
+      gl.uniform3f(program.uniforms[name], x, y, z);
+    };
+    const uniform4f = (
+      program: Program,
+      name: string,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+    ) => {
+      const cached = program.cache[name];
+      if (
+        Array.isArray(cached) &&
+        cached[0] === x &&
+        cached[1] === y &&
+        cached[2] === z &&
+        cached[3] === w
+      )
+        return;
+      if (Array.isArray(cached)) {
+        cached[0] = x;
+        cached[1] = y;
+        cached[2] = z;
+        cached[3] = w;
+      } else {
+        program.cache[name] = [x, y, z, w];
+      }
+      gl.uniform4f(program.uniforms[name], x, y, z, w);
+    };
+
+    const reducedQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = reducedQuery?.matches ?? false;
+    const onReducedChange = (event: MediaQueryListEvent) => {
+      reducedMotion = event.matches;
+      state.quiet = 0;
     };
 
     const render = (dt: number, reduced: boolean) => {
@@ -734,39 +824,39 @@ export default function CRTWarp({
       const [cols, rows] = state.grid;
       const seed = seedFor(s.variation + state.channel);
       const introClock = state.introAt < 0 ? 0 : state.clock - state.introAt;
-      const [reveal, warm, focus] = s.intro && !reduced ? introAt(introClock) : [1, 1, 1];
+      const [reveal, warm, focus] = s.intro && !reduced ? introAt(introClock) : INTRO_DONE;
 
       const previous = state.cells[state.flip];
       const next = state.cells[1 - state.flip];
       const [glowA, glowB] = state.glows;
       if (!previous || !next || !glowA || !glowB) return;
       gl.useProgram(content.program);
-      gl.uniform2f(content.uniforms.uGrid, cols, rows);
-      gl.uniform1f(content.uniforms.uTime, state.time);
-      gl.uniform1f(content.uniforms.uAmplitude, s.amplitude);
-      gl.uniform1f(content.uniforms.uFrequency, s.frequency);
-      gl.uniform1f(content.uniforms.uLevels, s.levels);
-      gl.uniform1f(content.uniforms.uDecay, reduced ? 0 : s.persistence ** (dt * 60));
-      gl.uniform1f(content.uniforms.uReveal, reveal);
-      gl.uniform1f(content.uniforms.uRise, reveal < 1 ? dt / 0.22 : 1);
-      gl.uniform4f(content.uniforms.uSeed, seed[0], seed[1], seed[2], seed[3]);
-      bindTexture(0, previous.texture, content.uniforms.uPrevious);
+      uniform2f(content, 'uGrid', cols, rows);
+      uniform1f(content, 'uTime', state.time);
+      uniform1f(content, 'uAmplitude', s.amplitude);
+      uniform1f(content, 'uFrequency', s.frequency);
+      uniform1f(content, 'uLevels', s.levels);
+      uniform1f(content, 'uDecay', reduced ? 0 : s.persistence ** (dt * 60));
+      uniform1f(content, 'uReveal', reveal);
+      uniform1f(content, 'uRise', reveal < 1 ? dt / 0.22 : 1);
+      uniform4f(content, 'uSeed', seed[0], seed[1], seed[2], seed[3]);
+      bindTexture(0, previous.texture);
       draw(next, cols, rows);
       state.flip = 1 - state.flip;
 
       gl.useProgram(glowSource.program);
-      gl.uniform2f(glowSource.uniforms.uSize, glowA.width, glowA.height);
-      bindTexture(0, next.texture, glowSource.uniforms.uContent);
+      uniform2f(glowSource, 'uSize', glowA.width, glowA.height);
+      bindTexture(0, next.texture);
       draw(glowA, glowA.width, glowA.height);
       const sigma = Math.max(0.6, (glowA.height / 48) * s.bloomRadius);
       gl.useProgram(blur.program);
-      gl.uniform2f(blur.uniforms.uSize, glowA.width, glowA.height);
-      gl.uniform1f(blur.uniforms.uSigma, sigma);
-      gl.uniform2f(blur.uniforms.uDirection, 1, 0);
-      bindTexture(0, glowA.texture, blur.uniforms.uSource);
+      uniform2f(blur, 'uSize', glowA.width, glowA.height);
+      uniform1f(blur, 'uSigma', sigma);
+      uniform2f(blur, 'uDirection', 1, 0);
+      bindTexture(0, glowA.texture);
       draw(glowB, glowB.width, glowB.height);
-      gl.uniform2f(blur.uniforms.uDirection, 0, 1);
-      bindTexture(0, glowB.texture, blur.uniforms.uSource);
+      uniform2f(blur, 'uDirection', 0, 1);
+      bindTexture(0, glowB.texture);
       draw(glowA, glowA.width, glowA.height);
 
       let roll = 0;
@@ -791,45 +881,45 @@ export default function CRTWarp({
       }
 
       gl.useProgram(display.program);
-      const u = display.uniforms;
-      bindTexture(0, next.texture, u.uContent);
-      bindTexture(1, glowA.texture, u.uGlow);
-      gl.uniform2f(u.uGrid, cols, rows);
-      gl.uniform2f(u.uResolution, state.width, state.height);
-      gl.uniform1f(u.uPixel, state.pixel);
-      gl.uniform1f(u.uTime, reduced ? 0 : state.clock);
-      gl.uniform3f(u.uColor, s.ink[0], s.ink[1], s.ink[2]);
-      const paperColor = s.paper ?? [0, 0, 0];
-      gl.uniform3f(u.uBackground, paperColor[0], paperColor[1], paperColor[2]);
-      gl.uniform1f(u.uOpaque, s.paper ? 1 : 0);
-      gl.uniform1f(u.uLight, s.lightMode ? 1 : 0);
-      gl.uniform1f(u.uLines, s.lines);
-      gl.uniform1f(u.uScanline, s.scanline);
-      gl.uniform1f(u.uCurve, s.curve);
-      gl.uniform1f(u.uCorners, s.corners);
-      gl.uniform1i(u.uMaskType, s.mask);
-      gl.uniform1f(u.uMask, s.maskStrength);
-      gl.uniform1f(u.uBloom, s.bloom);
-      gl.uniform1f(u.uBrightness, s.brightness);
-      gl.uniform1f(u.uNoise, s.noise);
-      gl.uniform1f(u.uFlicker, reduced ? 0 : s.flicker);
-      gl.uniform1f(u.uInterference, s.interference);
-      gl.uniform1f(u.uVignette, s.vignette);
-      gl.uniform1f(u.uShift, s.rgbShift);
-      gl.uniform1f(u.uWarm, warm);
-      gl.uniform1f(u.uFocus, focus);
-      gl.uniform1f(u.uStatic, staticNoise);
-      gl.uniform1f(u.uRoll, roll);
-      gl.uniform1f(u.uTear, tear);
-      gl.uniform1f(u.uGain, gain);
-      gl.uniform4f(
-        u.uMagnet,
+      bindTexture(0, next.texture);
+      bindTexture(1, glowA.texture);
+      uniform2f(display, 'uGrid', cols, rows);
+      uniform2f(display, 'uResolution', state.width, state.height);
+      uniform1f(display, 'uPixel', state.pixel);
+      uniform1f(display, 'uTime', reduced ? 0 : state.clock);
+      uniform3f(display, 'uColor', s.ink[0], s.ink[1], s.ink[2]);
+      const paperColor = s.paper ?? ZERO_RGB;
+      uniform3f(display, 'uBackground', paperColor[0], paperColor[1], paperColor[2]);
+      uniform1f(display, 'uOpaque', s.paper ? 1 : 0);
+      uniform1f(display, 'uLight', s.lightMode ? 1 : 0);
+      uniform1f(display, 'uLines', s.lines);
+      uniform1f(display, 'uScanline', s.scanline);
+      uniform1f(display, 'uCurve', s.curve);
+      uniform1f(display, 'uCorners', s.corners);
+      uniform1i(display, 'uMaskType', s.mask);
+      uniform1f(display, 'uMask', s.maskStrength);
+      uniform1f(display, 'uBloom', s.bloom);
+      uniform1f(display, 'uBrightness', s.brightness);
+      uniform1f(display, 'uNoise', s.noise);
+      uniform1f(display, 'uFlicker', reduced ? 0 : s.flicker);
+      uniform1f(display, 'uInterference', s.interference);
+      uniform1f(display, 'uVignette', s.vignette);
+      uniform1f(display, 'uShift', s.rgbShift);
+      uniform1f(display, 'uWarm', warm);
+      uniform1f(display, 'uFocus', focus);
+      uniform1f(display, 'uStatic', staticNoise);
+      uniform1f(display, 'uRoll', roll);
+      uniform1f(display, 'uTear', tear);
+      uniform1f(display, 'uGain', gain);
+      uniform4f(
+        display,
+        'uMagnet',
         state.magnet[0],
         1 - state.magnet[1],
         state.magnet[4] * s.mouseStrength * 2,
         0.24,
       );
-      gl.uniform1f(u.uPurity, s.mask > 0 ? 1 : 0);
+      uniform1f(display, 'uPurity', s.mask > 0 ? 1 : 0);
       draw(null, state.width, state.height);
     };
 
@@ -844,7 +934,7 @@ export default function CRTWarp({
       if (state.last && now - state.last < interval - 1) return;
       const dt = state.last ? Math.min((now - state.last) / 1000, 0.1) : 1 / 60;
       state.last = now;
-      const reduced = prefersReduced();
+      const reduced = reducedMotion;
       state.clock += dt;
       if (state.introAt < 0) state.introAt = state.clock;
       if (!s.paused && !reduced) state.time += dt * s.speed;
@@ -873,20 +963,30 @@ export default function CRTWarp({
       state.seen = s;
       if (state.quiet > 90) return;
 
-      resize();
       render(dt, reduced);
     };
 
+    // El rect del contenedor se cachea: pointermove no debe forzar layout en
+    // cada evento. Solo se recalcula si ha cambiado el tamaño o el scroll.
+    let rect = container.getBoundingClientRect();
+    let rectDirty = false;
+    const markRectDirty = () => {
+      rectDirty = true;
+    };
     const local = (event: { clientX: number; clientY: number }) => {
-      const rect = container.getBoundingClientRect();
+      if (rectDirty) {
+        rect = container.getBoundingClientRect();
+        rectDirty = false;
+      }
+      const { left, top, width, height } = rect;
       return {
-        x: (event.clientX - rect.left) / Math.max(rect.width, 1),
-        y: (event.clientY - rect.top) / Math.max(rect.height, 1),
+        x: (event.clientX - left) / Math.max(width, 1),
+        y: (event.clientY - top) / Math.max(height, 1),
         inside:
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom,
+          event.clientX >= left &&
+          event.clientX <= left + width &&
+          event.clientY >= top &&
+          event.clientY <= top + height,
       };
     };
 
@@ -918,7 +1018,7 @@ export default function CRTWarp({
         return;
       const point = local(event);
       if (!point.inside) return;
-      if (prefersReduced()) {
+      if (reducedMotion) {
         state.channel += 1;
         return;
       }
@@ -936,14 +1036,20 @@ export default function CRTWarp({
       state.visible = entries.some((entry) => entry.isIntersecting);
     });
     visibility.observe(container);
-    const sizes = new ResizeObserver(() => {
+    const sizes = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      markRectDirty();
       state.quiet = 0;
+      resize(box?.width, box?.height);
     });
     sizes.observe(container);
     resize();
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown);
+    window.addEventListener('resize', markRectDirty);
+    window.addEventListener('scroll', markRectDirty, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
+    reducedQuery?.addEventListener?.('change', onReducedChange);
     canvas.addEventListener('webglcontextlost', onLost);
     state.raf = requestAnimationFrame(tick);
 
@@ -953,7 +1059,10 @@ export default function CRTWarp({
       sizes.disconnect();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('resize', markRectDirty);
+      window.removeEventListener('scroll', markRectDirty);
       document.documentElement.removeEventListener('pointerleave', onLeave);
+      reducedQuery?.removeEventListener?.('change', onReducedChange);
       canvas.removeEventListener('webglcontextlost', onLost);
       state.cells.forEach((target) => deleteTarget(gl, target));
       state.glows.forEach((target) => deleteTarget(gl, target));

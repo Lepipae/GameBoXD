@@ -89,7 +89,34 @@ export function apiFetch(path: string, options: ApiRequestOptions = {}): Promise
   }
 
   const alternateUrl = `${API_BASE_URL_ALT}${normalizedPath}`;
-  return Promise.any([fetch(primaryUrl, fetchInit), fetch(alternateUrl, fetchInit)]);
+  if (fetchInit.signal) {
+    return Promise.any([fetch(primaryUrl, fetchInit), fetch(alternateUrl, fetchInit)]);
+  }
+  // Al ganar una base se cancela la petición perdedora para no seguir
+  // descargando su cuerpo en segundo plano.
+  const primaryController = new AbortController();
+  const alternateController = new AbortController();
+  let settled = false;
+  const primaryPromise = fetch(primaryUrl, { ...fetchInit, signal: primaryController.signal }).then(
+    (response) => {
+      if (!settled) {
+        settled = true;
+        alternateController.abort();
+      }
+      return response;
+    },
+  );
+  const alternatePromise = fetch(alternateUrl, {
+    ...fetchInit,
+    signal: alternateController.signal,
+  }).then((response) => {
+    if (!settled) {
+      settled = true;
+      primaryController.abort();
+    }
+    return response;
+  });
+  return Promise.any([primaryPromise, alternatePromise]);
 }
 
 export class ApiError extends Error {

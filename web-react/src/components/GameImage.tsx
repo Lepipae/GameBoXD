@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   IMAGEN_PLACEHOLDER,
   construirSrcSet,
@@ -33,7 +33,7 @@ export interface GameImageProps {
  * Imagen con la misma cadena de respaldo que `web/recursos/api.js`:
  * versión optimizada del backend → URL original → placeholder local.
  */
-export function GameImage({
+function GameImageBase({
   url,
   alt,
   className,
@@ -56,7 +56,15 @@ export function GameImage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [original, widthsKey],
   );
-  const optimized = original ? optimizarUrlImagen(original, width, height) : '';
+  const optimized = useMemo(
+    () => (original ? optimizarUrlImagen(original, width, height) : ''),
+    [original, width, height],
+  );
+  const sortedWidths = useMemo(
+    () => (widths ? [...widths].sort((a, b) => a - b) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [widthsKey],
+  );
 
   const initialStage = (): Stage => {
     if (!original) return hideOnUnavailable ? 'hidden' : 'placeholder';
@@ -82,7 +90,6 @@ export function GameImage({
 
   switch (stage) {
     case 'responsive': {
-      const sortedWidths = [...(widths ?? [])].sort((a, b) => a - b);
       src = optimizarUrlImagen(original, sortedWidths[sortedWidths.length - 1] ?? width);
       renderedSrcSet = srcSet;
       renderedSizes = sizes;
@@ -130,3 +137,6 @@ export function GameImage({
     />
   );
 }
+
+/** Memoizado: las listas evitan volver a renderizar cada carátula al filtrar o paginar. */
+export const GameImage = memo(GameImageBase);

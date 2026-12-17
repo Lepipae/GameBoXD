@@ -1,10 +1,16 @@
+import { memo } from 'react';
+
 interface PaginationProps {
   hasMore: boolean;
   disabled?: boolean;
   onLoadMore: () => void;
 }
 
-export function Pagination({ hasMore, disabled = false, onLoadMore }: PaginationProps) {
+export const Pagination = memo(function Pagination({
+  hasMore,
+  disabled = false,
+  onLoadMore,
+}: PaginationProps) {
   return (
     <div
       id="contenedor-cargar-mas"
@@ -21,4 +27,4 @@ export function Pagination({ hasMore, disabled = false, onLoadMore }: Pagination
       </button>
     </div>
   );
-}
+});

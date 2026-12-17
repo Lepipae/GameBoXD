@@ -9,6 +9,7 @@ import { apiFetch } from '../services/api';
 import { cargarUsuariosEnLote } from '../services/ficha';
 import { saveReturnUrl } from '../services/redirect';
 import type { EntradaLista, FichaJuego } from '../types/api';
+import '../styles/detalle.css';
 
 type EstadoBoton = 'oculto' | 'login' | 'verificando' | 'disponible' | 'anyadiendo' | 'enLista';
 
@@ -315,6 +316,8 @@ export function GameDetailPage() {
                       alt="Logo desarrolladora"
                       className="dev-logo"
                       width={200}
+                      loading="lazy"
+                      decoding="async"
                       hideOnUnavailable
                     />
                     <div className="dev-details">

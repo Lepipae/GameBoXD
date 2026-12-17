@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { saveReturnUrl } from '../services/redirect';
@@ -10,7 +11,7 @@ interface NavbarProps {
   title?: string;
 }
 
-export function Navbar({ variant = 'standard', title }: NavbarProps) {
+export const Navbar = memo(function Navbar({ variant = 'standard', title }: NavbarProps) {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -136,4 +137,4 @@ export function Navbar({ variant = 'standard', title }: NavbarProps) {
       </div>
     </header>
   );
-}
+});

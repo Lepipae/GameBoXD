@@ -33,6 +33,19 @@ export default defineConfig(({ mode, command }) => {
         },
       },
     ],
+    build: {
+      target: 'es2020',
+      rollupOptions: {
+        output: {
+          // React y el router cambian mucho menos que la app: su chunk con hash
+          // propio se mantiene en caché entre despliegues.
+          manualChunks(id) {
+            if (id.includes('node_modules')) return 'vendor';
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       host: '127.0.0.1',
       port: 5173,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
@@ -17,6 +17,7 @@ import type {
   ResumenDesarrolladora,
   ResumenVideojuego,
 } from '../types/api';
+import '../styles/lista.css';
 
 function formatEstado(estado: string): string {
   switch (estado) {
@@ -185,6 +186,123 @@ function EditarEntradaForm({
   );
 }
 
+interface GameListCardProps {
+  registro: RegistroEntrada;
+  eliminando: boolean;
+  onEditar: (entrada: EntradaLista) => void;
+  onEliminar: (idEntrada: number) => void;
+}
+
+const GameListCard = memo(function GameListCard({
+  registro,
+  eliminando,
+  onEditar,
+  onEliminar,
+}: GameListCardProps) {
+  const { entrada, juego } = registro;
+  const estiloEliminando = eliminando
+    ? { opacity: 0, transform: 'translateY(15px)', transition: 'all 0.3s ease' }
+    : undefined;
+
+  if (!juego) {
+    return (
+      <div
+        className="game-list-card"
+        id={`card-entry-${entrada.miId}`}
+        style={estiloEliminando}
+      >
+        <div className="game-card-content">
+          <div className="game-card-header">
+            <div className="game-title-area">
+              <h3>Videojuego No Disponible (ID: {entrada.idVideojuego})</h3>
+              <span className="game-developer">
+                El juego fue removido de la base de datos general.
+              </span>
+            </div>
+          </div>
+          <div className="game-card-actions">
+            <button
+              className="delete-entry-button"
+              type="button"
+              onClick={() => onEliminar(entrada.miId)}
+            >
+              Limpiar Entrada Huérfana
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="game-list-card"
+      id={`card-entry-${entrada.miId}`}
+      style={estiloEliminando}
+    >
+      <div className="game-card-img-container">
+        <GameImage
+          url={juego.urlImagen}
+          alt={juego.nombre}
+          width={300}
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+      <div className="game-card-content">
+        <div className="game-card-header">
+          <div className="game-title-area">
+            <h3>{juego.nombre}</h3>
+            <span className="game-developer" id={`dev-name-${entrada.miId}`}>
+              {registro.desarrolladora || 'Estudio Desconocido'}
+            </span>
+          </div>
+          <span className={`status-badge status-${entrada.estado}`}>
+            {formatEstado(entrada.estado)}
+          </span>
+        </div>
+
+        <div className="user-log-stats">
+          <div className="stat-item">
+            <span className="stat-label">Mi Nota</span>
+            <span className="stat-value score">
+              ★ {Number(entrada.nota ?? 0).toFixed(1)}/10
+            </span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-label">Horas de Juego</span>
+            <span className="stat-value">{String(entrada.horasJugadas)} h</span>
+          </div>
+        </div>
+
+        {entrada.resenya && (
+          <div className="game-review-box">
+            <span className="stat-label">Mi Reseña</span>
+            <p className="review-text">&quot;{entrada.resenya}&quot;</p>
+          </div>
+        )}
+
+        <div className="game-card-actions">
+          <button
+            className="edit-entry-button"
+            type="button"
+            onClick={() => onEditar(entrada)}
+          >
+            Editar
+          </button>
+          <button
+            className="delete-entry-button"
+            type="button"
+            onClick={() => onEliminar(entrada.miId)}
+          >
+            Eliminar de mi lista
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export function MyListPage() {
   const { user, token, logout, clearAuth } = useAuth();
   const { showToast } = useToast();
@@ -281,37 +399,44 @@ export function MyListPage() {
     document.getElementById('collection-search-input')?.focus();
   };
 
-  const handleEliminarEntrada = (idEntrada: number) => {
-    if (
-      !window.confirm(
-        '¿Estás seguro de que quieres eliminar este videojuego de tu lista personal?',
-      )
-    ) {
-      return;
-    }
+  const handleEditarEntrada = useCallback((entrada: EntradaLista) => {
+    setEntradaEditando(entrada);
+  }, []);
 
-    apiFetch(`/lista/${idEntrada}`, { method: 'DELETE', token })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('No se pudo eliminar el videojuego de tu lista.');
-        }
-        showToast('¡Videojuego eliminado con éxito de tu colección!', 'success');
-        setEliminandoId(idEntrada);
-        setTimeout(() => {
-          setEntradas((actuales) => actuales.filter((entrada) => entrada.miId !== idEntrada));
-          setEliminandoId(null);
-        }, 300);
-      })
-      .catch((error) => {
-        console.error('Error al eliminar entrada:', error);
-        showToast(
-          error instanceof Error && error.message
-            ? error.message
-            : 'Error al eliminar el videojuego.',
-          'error',
-        );
-      });
-  };
+  const handleEliminarEntrada = useCallback(
+    (idEntrada: number) => {
+      if (
+        !window.confirm(
+          '¿Estás seguro de que quieres eliminar este videojuego de tu lista personal?',
+        )
+      ) {
+        return;
+      }
+
+      apiFetch(`/lista/${idEntrada}`, { method: 'DELETE', token })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error('No se pudo eliminar el videojuego de tu lista.');
+          }
+          showToast('¡Videojuego eliminado con éxito de tu colección!', 'success');
+          setEliminandoId(idEntrada);
+          setTimeout(() => {
+            setEntradas((actuales) => actuales.filter((entrada) => entrada.miId !== idEntrada));
+            setEliminandoId(null);
+          }, 300);
+        })
+        .catch((error) => {
+          console.error('Error al eliminar entrada:', error);
+          showToast(
+            error instanceof Error && error.message
+              ? error.message
+              : 'Error al eliminar el videojuego.',
+            'error',
+          );
+        });
+    },
+    [showToast, token],
+  );
 
   const handleLogout = () => {
     logout();
@@ -485,113 +610,15 @@ export function MyListPage() {
           </div>
 
           <div id="game-grid" className={`game-grid${sinResultados ? ' hidden' : ''}`}>
-            {visibles.map((registro) => {
-              const { entrada, juego } = registro;
-              const estiloEliminando =
-                eliminandoId === entrada.miId
-                  ? { opacity: 0, transform: 'translateY(15px)', transition: 'all 0.3s ease' }
-                  : undefined;
-
-              if (!juego) {
-                return (
-                  <div
-                    key={entrada.miId}
-                    className="game-list-card"
-                    id={`card-entry-${entrada.miId}`}
-                    style={estiloEliminando}
-                  >
-                    <div className="game-card-content">
-                      <div className="game-card-header">
-                        <div className="game-title-area">
-                          <h3>Videojuego No Disponible (ID: {entrada.idVideojuego})</h3>
-                          <span className="game-developer">
-                            El juego fue removido de la base de datos general.
-                          </span>
-                        </div>
-                      </div>
-                      <div className="game-card-actions">
-                        <button
-                          className="delete-entry-button"
-                          type="button"
-                          onClick={() => handleEliminarEntrada(entrada.miId)}
-                        >
-                          Limpiar Entrada Huérfana
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={entrada.miId}
-                  className="game-list-card"
-                  id={`card-entry-${entrada.miId}`}
-                  style={estiloEliminando}
-                >
-                  <div className="game-card-img-container">
-                    <GameImage
-                      url={juego.urlImagen}
-                      alt={juego.nombre}
-                      width={300}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
-                  <div className="game-card-content">
-                    <div className="game-card-header">
-                      <div className="game-title-area">
-                        <h3>{juego.nombre}</h3>
-                        <span className="game-developer" id={`dev-name-${entrada.miId}`}>
-                          {registro.desarrolladora || 'Estudio Desconocido'}
-                        </span>
-                      </div>
-                      <span className={`status-badge status-${entrada.estado}`}>
-                        {formatEstado(entrada.estado)}
-                      </span>
-                    </div>
-
-                    <div className="user-log-stats">
-                      <div className="stat-item">
-                        <span className="stat-label">Mi Nota</span>
-                        <span className="stat-value score">
-                          ★ {Number(entrada.nota ?? 0).toFixed(1)}/10
-                        </span>
-                      </div>
-                      <div className="stat-item">
-                        <span className="stat-label">Horas de Juego</span>
-                        <span className="stat-value">{String(entrada.horasJugadas)} h</span>
-                      </div>
-                    </div>
-
-                    {entrada.resenya && (
-                      <div className="game-review-box">
-                        <span className="stat-label">Mi Reseña</span>
-                        <p className="review-text">&quot;{entrada.resenya}&quot;</p>
-                      </div>
-                    )}
-
-                    <div className="game-card-actions">
-                      <button
-                        className="edit-entry-button"
-                        type="button"
-                        onClick={() => setEntradaEditando(entrada)}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        className="delete-entry-button"
-                        type="button"
-                        onClick={() => handleEliminarEntrada(entrada.miId)}
-                      >
-                        Eliminar de mi lista
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {visibles.map((registro) => (
+              <GameListCard
+                key={registro.entrada.miId}
+                registro={registro}
+                eliminando={eliminandoId === registro.entrada.miId}
+                onEditar={handleEditarEntrada}
+                onEliminar={handleEliminarEntrada}
+              />
+            ))}
           </div>
         </div>
       </main>

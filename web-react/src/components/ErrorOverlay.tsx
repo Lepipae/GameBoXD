@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { assetUrl } from '../utils/basePath';
 
 interface ErrorOverlayProps {
@@ -7,7 +8,11 @@ interface ErrorOverlayProps {
   simple?: boolean;
 }
 
-export function ErrorOverlay({ mensaje, onReintentar, simple = false }: ErrorOverlayProps) {
+export const ErrorOverlay = memo(function ErrorOverlay({
+  mensaje,
+  onReintentar,
+  simple = false,
+}: ErrorOverlayProps) {
   return (
     <div
       id="error-pistachos-overlay"
@@ -27,4 +32,4 @@ export function ErrorOverlay({ mensaje, onReintentar, simple = false }: ErrorOve
       )}
     </div>
   );
-}
+});

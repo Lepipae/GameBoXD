@@ -1,3 +1,4 @@
+@layer spa {
 /* Ajustes propios de la SPA React que no existían en las páginas estáticas. */
 
 /* Contenedor raíz: columna a pantalla completa. En escritorio el footer es
@@ -72,11 +73,6 @@ body {
 /* Botones-enlace del header que conservan la apariencia .nav-button */
 .nav-button-link {
   display: inline-block;
-}
-
-.link-plain {
-  color: inherit;
-  text-decoration: none;
 }
 
 /* Estado de carga de la búsqueda (antes era estilo inline en busqueda.html) */
@@ -227,4 +223,5 @@ a.recomendacion img {
 
 a.game-search-card {
   color: inherit;
+}
 }

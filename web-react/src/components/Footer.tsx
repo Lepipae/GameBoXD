@@ -1,6 +1,7 @@
+import { memo } from 'react';
 import { assetUrl } from '../utils/basePath';
 
-export function Footer() {
+export const Footer = memo(function Footer() {
   return (
     <footer className="main-footer">
       <p>Proyecto realizado para el IES Virgen de la Paloma</p>
@@ -26,4 +27,4 @@ export function Footer() {
       </div>
     </footer>
   );
-}
+});

@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Orden fijo de capas: aunque el CSS de cada ruta se cargue de forma diferida
+   y en cualquier orden, la cascada equivale a la del orden original. */
+@layer shared, busqueda, detalle, lista, insertar, login, spa;
+
 /* ==========================================================================
    GameBoXD — tokens de diseño (extraídos de web/recursos/style.css y CSS de
    cada sección). Ningún color genérico de Tailwind: solo los tokens reales.
@@ -95,11 +99,7 @@
     U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Estilos compartidos y de sección porteado desde web/recursos */
+/* Estilos globales; los CSS de cada ruta se importan desde su página para que
+   viajen en el chunk de esa ruta y no bloqueen la carga inicial. */
 @import "./styles/shared.css";
-@import "./styles/busqueda.css";
-@import "./styles/detalle.css";
-@import "./styles/lista.css";
-@import "./styles/insertar.css";
-@import "./styles/login.css";
 @import "./styles/spa.css";

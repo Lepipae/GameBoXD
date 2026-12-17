@@ -1,8 +1,12 @@
+import { memo } from 'react';
+
 interface LoadingSpinnerProps {
   variant?: 'search' | 'list';
 }
 
-export function LoadingSpinner({ variant = 'search' }: LoadingSpinnerProps) {
+export const LoadingSpinner = memo(function LoadingSpinner({
+  variant = 'search',
+}: LoadingSpinnerProps) {
   if (variant === 'list') {
     return (
       <div id="list-loader" className="list-loader" role="status">
@@ -18,4 +22,4 @@ export function LoadingSpinner({ variant = 'search' }: LoadingSpinnerProps) {
       <p>Conectando con la base de datos...</p>
     </div>
   );
-}
+});

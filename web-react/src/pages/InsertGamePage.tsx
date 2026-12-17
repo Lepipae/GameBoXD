@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +11,7 @@ import type {
   Videojuego,
   VideojuegoPayload,
 } from '../types/api';
+import '../styles/insertar.css';
 
 export function InsertGamePage() {
   const { token } = useAuth();
@@ -33,7 +34,10 @@ export function InsertGamePage() {
   const [gameTags, setGameTags] = useState('');
   const [gameImgError, setGameImgError] = useState(false);
 
-  const desarrolladorasMap = new Map(desarrolladoras.map((dev) => [String(dev.miId), dev.nombre]));
+  const desarrolladorasMap = useMemo(
+    () => new Map(desarrolladoras.map((dev) => [String(dev.miId), dev.nombre])),
+    [desarrolladoras],
+  );
 
   const cargarDesarrolladoras = useCallback(async () => {
     try {
