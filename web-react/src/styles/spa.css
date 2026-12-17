@@ -1,7 +1,8 @@
 /* Ajustes propios de la SPA React que no existían en las páginas estáticas. */
 
-/* Contenedor raíz: columna a pantalla completa para que el footer sticky
-   quede abajo aunque el contenido sea corto (como en las páginas originales). */
+/* Contenedor raíz: columna a pantalla completa. En escritorio el footer es
+   fijo abajo; el padding inferior reserva su altura para no tapar el final del
+   contenido. En móvil el footer vuelve al flujo normal y no necesita hueco. */
 #root {
   position: relative;
   z-index: 1;
@@ -9,6 +10,13 @@
   flex-direction: column;
   min-height: 100vh;
   width: 100%;
+  padding-bottom: 63px;
+}
+
+@media (max-width: 600px) {
+  #root {
+    padding-bottom: 0;
+  }
 }
 
 /* Fondo animado CRTWarp: capa fija bajo toda la SPA, en los colores de la app.
