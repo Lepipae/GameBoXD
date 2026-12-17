@@ -53,15 +53,15 @@ class ManejadorErroresTest {
     @Autowired
     private JwtUtil jwtUtil;
 
-    /** Token JWT de un usuario normal, necesario para las rutas de escritura. */
-    private String tokenNormal() {
+    /** Token JWT de un administrador, necesario para las rutas de escritura. */
+    private String tokenAdmin() {
         // El filtro JWT resuelve el token contra el repositorio, asi que el
         // usuario del token tiene que existir ahi.
-        var escritor = new Usuario("escritor", "https://x.com/a.png", "clave12345", Rol.usuarioNormal, 1);
+        var escritor = new Usuario("escritor", "https://x.com/a.png", "clave12345", Rol.administrador, 1);
         when(usuarioRepo.findByNombre("escritor")).thenReturn(escritor);
 
         UserDetails detalles = new User("escritor", "clave12345",
-                List.of(new SimpleGrantedAuthority("ROLE_usuarioNormal")));
+                List.of(new SimpleGrantedAuthority("ROLE_administrador")));
         return jwtUtil.generateToken(detalles);
     }
 
@@ -86,7 +86,7 @@ class ManejadorErroresTest {
         // Text block: el JSON se lee como JSON, sin una cascada de \" por medio.
         String cuerpo = mockMvc.perform(post("/api/videojuegos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + tokenNormal())
+                        .header("Authorization", "Bearer " + tokenAdmin())
                         .content("""
                                 {
                                   "nombre": "Minecraft",
@@ -110,7 +110,7 @@ class ManejadorErroresTest {
         // si falta alguno Jackson falla antes, al no poder mapear null a un primitivo.
         String cuerpo = mockMvc.perform(post("/api/videojuegos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + tokenNormal())
+                        .header("Authorization", "Bearer " + tokenAdmin())
                         .content("""
                                 {
                                   "nombre": "",
@@ -131,7 +131,7 @@ class ManejadorErroresTest {
     void jsonMalFormadoDevuelve400() throws Exception {
         String cuerpo = mockMvc.perform(post("/api/videojuegos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + tokenNormal())
+                        .header("Authorization", "Bearer " + tokenAdmin())
                         // String normal y no text block a proposito: el espacio final
                         // importa, y en un text block se perderia al cerrar el bloque.
                         .content("{ esto no es json "))
