@@ -142,4 +142,30 @@ a.recomendacion img {
   width: 100%;
   height: 100%;
 }
+
+/* El hero tiene el mismo margen lateral que las secciones (40 px en
+   escritorio, 16 px en móvil). Esta capa gana a `.app-main > *`. */
+.app-main > .hero-section {
+  width: calc(100% - 80px);
+}
+
+@media (max-width: 600px) {
+  .app-main > .hero-section {
+    width: calc(100% - 32px);
+  }
+
+  /* Esta capa gana a `.nav-button-link`/`.miLista-link` (inline-block): en
+     móvil los enlaces del menú son flex para repartirse la fila. */
+  .main-header:has(.header-right .logo) #link-login,
+  .main-header:has(.header-right .logo) #link-mi-lista,
+  .main-header:has(.header-right .logo) .nav-button-link {
+    display: flex;
+  }
+
+  /* Sin sesión el enlace de "Mi lista" está vacío: no se muestra ni ocupa
+     hueco (esta capa gana al `display: none` de shared.css). */
+  .main-header:has(.header-right .logo) #link-mi-lista:empty {
+    display: none;
+  }
+}
 }

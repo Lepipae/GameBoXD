@@ -340,15 +340,35 @@
 /* Ajustes de pantallas pequeñas: los dos campos de una fila se apilan y las
    tarjetas aflojan el padding. */
 @media (max-width: 600px) {
-    .insertar-section { padding: 24px 16px 60px; }
-    .insertar-card { padding: 20px; }
+    .insertar-section { padding: 20px 16px 48px; }
+    .insertar-grid { gap: 24px; margin-top: 20px; }
+    .insertar-card { padding: 16px; gap: 16px; }
+    .insertar-card h2 { font-size: 17px; letter-spacing: 0.08em; }
+    .card-subtitle { font-size: 13px; }
 
     .form-row {
         flex-direction: column;
         gap: 0;
     }
 
-    .game-preview-img-container { width: 110px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { font-size: 11px; }
+    .form-group input,
+    .form-group textarea,
+    .form-group select { padding: 12px 14px; }
+    .form-group textarea { height: 100px; }
+    .submit-button { min-height: 48px; }
+
+    .live-preview-container {
+        margin-top: 22px;
+        padding-top: 18px;
+    }
+
+    .dev-preview-card { padding: 14px; gap: 14px; }
+    .game-preview-img-container { width: 92px; }
+    .game-preview-details { padding: 14px; }
+    .game-preview-details h4 { font-size: 17px; overflow-wrap: anywhere; }
+    .game-preview-footer { flex-wrap: wrap; gap: 4px 10px; }
 }
 }
 

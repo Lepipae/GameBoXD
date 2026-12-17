@@ -653,33 +653,104 @@
     color: var(--ink);
 }
 
+/* En móvil la tarjeta pasa a fila con una miniatura estrecha a la izquierda:
+   así la portada no se recorta a paisaje y la tarjeta ocupa la mitad de alto. */
 @media (max-width: 650px) {
     .game-list-card {
-        flex-direction: column;
+        flex-direction: row;
+        align-items: stretch;
     }
     .game-card-img-container {
-        width: 100%;
-        height: 180px;
+        width: 104px;
+        height: auto;
     }
     .game-card-content {
-        padding: 20px;
+        padding: 14px;
+        gap: 12px;
+        min-width: 0;
     }
     .game-card-header {
         flex-direction: column;
         align-items: flex-start;
-        gap: 10px;
+        gap: 8px;
+    }
+    .game-title-area h3 {
+        font-size: 17px;
+        overflow-wrap: anywhere;
     }
     .status-badge {
         align-self: flex-start;
     }
+    .user-log-stats {
+        gap: 12px 18px;
+        padding: 10px 12px;
+    }
+    .game-card-actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .edit-entry-button {
+        margin-right: 0;
+    }
+    .game-card-actions button {
+        min-height: 44px;
+    }
 }
 
-/* En pantallas pequeñas el modal afloja su padding y las píldoras de estado
-   pueden partirse en dos filas. */
+/* Móvil: perfil, tarjetas y modal con dianas táctiles de 44 px y el modal
+   desplazable (antes el contenido alto se cortaba fuera de la pantalla). */
 @media (max-width: 600px) {
-    .modal-content { padding: 20px; }
+    .list-view { padding: 16px 16px 48px; }
+
+    .user-profile-header {
+        padding: 16px;
+        gap: 14px;
+        margin-bottom: 24px;
+    }
+
+    .profile-left { gap: 14px; }
+    .profile-avatar-container { width: 56px; height: 56px; }
+    .avatar-placeholder { font-size: 24px; }
+    .profile-info h2 { font-size: 19px; overflow-wrap: anywhere; }
+    .profile-info p { font-size: 13px; }
+
+    .profile-right { justify-content: stretch; }
+    .profile-right button {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 10px 12px;
+    }
+
+    .collection-search-box { padding: 0 12px; gap: 10px; }
+    .collection-clear-button { padding: 11px 10px; }
+
+    .game-card-img-container { width: 96px; }
+    .game-title-area h3 { font-size: 16px; }
+
+    .modal-content { padding: 18px 16px; }
+    .modal-header { margin-bottom: 16px; padding-bottom: 12px; gap: 10px; }
+    .modal-header h2 { font-size: 16px; letter-spacing: 0.06em; }
+    .close-modal {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin: -8px -8px -8px 0;
+    }
+    #edit-game-form { gap: 16px; }
     .status-options { flex-wrap: wrap; }
     .status-option { flex: 1 1 45%; }
+    .status-pill { padding: 12px 8px; }
+    .rating-slider-container { padding: 12px; gap: 10px; }
+    .rating-slider-container input[type="range"]::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+    }
+    .rating-badge { min-width: 78px; font-size: 13px; }
+    .modal-actions { flex-wrap: wrap; gap: 10px; }
+    .modal-actions button { flex: 1 1 auto; min-height: 46px; }
 }
 
 /* --- ESTILOS DEL MODAL DE EDICION (PREMIUM GLASSMORPHIC) --- */
@@ -689,12 +760,16 @@
     left: 0;
     width: 100%;
     height: 100%;
+    height: 100dvh;
     background: rgba(11, 14, 20, 0.85);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
+    padding: 16px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     z-index: 9999;
     opacity: 0;
     pointer-events: none;
@@ -711,8 +786,9 @@
     border: 1px solid var(--line);
     border-top: 3px solid var(--accent);
     border-radius: var(--radius-lg);
-    width: 90%;
+    width: 100%;
     max-width: 550px;
+    margin: auto;
     padding: 30px;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
     transform: translateY(30px);

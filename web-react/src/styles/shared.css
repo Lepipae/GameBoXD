@@ -674,6 +674,12 @@ img {
     opacity: 1;
 }
 
+.recomendacion > a {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .recomendacion img {
     width: 100%;
     height: 100%;
@@ -768,7 +774,81 @@ img {
 }
 
 @media (max-width: 600px) {
-    .main-header { padding: 0 14px; height: 64px; }
+    .main-header { padding: 0 12px; height: 64px; }
+
+    /* Cabecera de login (sin logo): el título usa el espacio libre y no parte
+       en dos líneas por culpa del bloque derecho vacío. */
+    .main-header:not(:has(.header-right .logo)) .header-left {
+        flex: 0 0 auto;
+    }
+
+    .main-header:not(:has(.header-right .logo)) .header-right {
+        display: none;
+    }
+
+    .main-header:not(:has(.header-right .logo)) .header-center {
+        flex: 1 1 auto;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .main-header:not(:has(.header-right .logo)) .header-center h1 {
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+    }
+
+    /* Cabecera estándar en dos filas: usuario + marca arriba (el logo duplica
+       la marca y se oculta) y una sola fila de navegación debajo. El icono de
+       usuario se saca del flujo para que no empuje los botones a otra fila. */
+    .main-header:has(.header-right .logo) {
+        min-height: 0;
+        padding: 8px 12px;
+        row-gap: 8px;
+    }
+
+    .main-header:has(.header-right .logo) .header-right {
+        display: none;
+    }
+
+    .main-header:has(.header-right .logo) .header-center {
+        flex: 1 1 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding-left: 52px;
+        justify-content: flex-start;
+        align-items: center;
+    }
+
+    .main-header:has(.header-right .logo) .header-left {
+        align-items: stretch;
+        gap: 6px;
+        row-gap: 8px;
+    }
+
+    .main-header:has(.header-right .logo) #btn-user-icon {
+        position: absolute;
+        top: 8px;
+        left: 12px;
+    }
+
+    .main-header:has(.header-right .logo) #link-login,
+    .main-header:has(.header-right .logo) #link-mi-lista,
+    .main-header:has(.header-right .logo) .nav-button-link {
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    /* El enlace de "Mi lista" queda vacío sin sesión: no debe reservar hueco. */
+    .main-header:has(.header-right .logo) #link-mi-lista:empty {
+        display: none;
+    }
+
+    .main-header:has(.header-right .logo) #btn-todos-juegos {
+        flex: 1 1 auto;
+    }
+
     /* Dianas táctiles: los controles del header quedan por encima de los 44 px
        que recomiendan Apple HIG / Material; abajo de esa medida un dedo falla. */
     .nav-button {
@@ -779,6 +859,15 @@ img {
         padding: 9px 12px;
         font-size: 11px;
         letter-spacing: 0.08em;
+    }
+
+    .main-header:has(.header-right .logo) .nav-button,
+    .main-header:has(.header-right .logo) #link-mi-lista .nav-button {
+        flex: 1 1 auto;
+        width: auto;
+        padding: 8px 8px;
+        font-size: 10.5px;
+        letter-spacing: 0.04em;
     }
 
     .icon-button { width: 44px; height: 44px; }
@@ -797,10 +886,45 @@ img {
         max-width: 100%;
     }
 
-    .brand-link { padding: 12px 8px; }
-    .search-container { padding: 40px 16px 20px; }
-    .search-input { font-size: 16px; }
-    .recomendacion { flex: 1 1 100%; }
+    .brand-link {
+        padding: 8px 4px;
+        min-height: 44px;
+        align-items: center;
+    }
+    .search-container { padding: 28px 16px 16px; }
+    .search-bar { padding: 6px 12px 6px 6px; }
+    .search-icon-wrapper { width: 44px; height: 44px; }
+    .search-input { font-size: 16px; margin-left: 12px; }
+
+    /* Hero compacto: ocupa el ancho de las demás secciones (16 px por lado)
+       y reduce título, flecha e imagen para no llenar la primera pantalla. */
+    .hero-section {
+        margin: 0 auto 20px;
+        padding: 24px 16px;
+    }
+    .hero-left h2 {
+        font-size: 28px;
+        line-height: 1.06;
+        letter-spacing: -0.5px;
+    }
+    .hero-middle { margin: 12px 0; }
+    .hero-arrows { height: 64px; }
+    .hero-right { width: 100%; }
+    .hero-image { max-width: 100%; }
+
+    /* Recomendaciones en dos columnas: a ancho completo cada carátula 2:3
+       medía más de 500 px de alto y las cuatro sumaban más de 2.000 px. */
+    .contenedor-recomendaciones {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+    }
+    .recomendacion {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+    }
+
     /* Con ~320 px la fila de botones no cabe en una línea: envuelven en vez
        de quedarse fuera de la pantalla (body recorta el desbordamiento). */
     .header-left {
@@ -836,10 +960,20 @@ img {
     .social img { width: 22px; height: 22px; }
 
     /* Márgenes laterales de 40 px en un teléfono dejan demasiado aire. */
-    .recommendations-section { padding: 20px 16px 64px; }
-    .descripcion-section { padding: 20px 16px 64px; }
-    .section-title { margin-left: 0; }
-    .parrafo { padding: 24px; margin: 28px auto; }
+    .recommendations-section { padding: 16px 16px 44px; }
+    .descripcion-section { padding: 16px 16px 44px; }
+    .section-title {
+        margin-left: 0;
+        padding: 8px 12px;
+        font-size: 13px;
+        letter-spacing: 0.10em;
+    }
+    .parrafo {
+        padding: 20px 16px;
+        margin: 20px auto;
+        font-size: 16px;
+        line-height: 1.6;
+    }
 
     .toast-container {
         left: 16px;
@@ -851,6 +985,27 @@ img {
         min-width: 0;
         max-width: 100%;
         padding: 14px 16px;
+    }
+
+    /* La variante de insertar comparte logo pero no tiene icono de usuario:
+       no debe reservar su hueco a la izquierda de la marca. */
+    .main-header:has(.header-right .logo):not(:has(#btn-user-icon)) .header-center {
+        padding-left: 0;
+    }
+}
+
+/* Pantallas muy estrechas (~320 px): los tres botones de navegación aún caben
+   en una fila con letra y padding algo menores. */
+@media (max-width: 360px) {
+    .main-header:has(.header-right .logo) .nav-button,
+    .main-header:has(.header-right .logo) #link-mi-lista .nav-button {
+        padding: 8px 5px;
+        font-size: 10px;
+        letter-spacing: 0.02em;
+    }
+
+    .main-header:has(.header-right .logo) .header-left {
+        gap: 4px;
     }
 }
 }

@@ -109,7 +109,13 @@ export function SearchPage() {
     const busqueda: Busqueda = { query, tag, dev, devName };
     ultimaBusquedaRef.current = busqueda;
     setInput(tag || dev ? '' : query);
-    inputRef.current?.focus();
+    // En pantallas táctiles no se abre el teclado solo al entrar: taparía
+    // los resultados. En escritorio se mantiene el foco para escribir directo.
+    const punteroFino =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(pointer: fine)').matches
+        : true;
+    if (punteroFino) inputRef.current?.focus();
 
     cacheRef.current = [];
     setJuegos([]);

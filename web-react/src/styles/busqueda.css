@@ -228,6 +228,50 @@
         min-height: 36px;
     }
 }
+
+/* Móvil: dos columnas fijas (a 320 px el mínimo de 140 px dejaba una sola
+   columna con tarjetas gigantes) y menos aire entre tarjetas. */
+@media (max-width: 600px) {
+    .search-results-section {
+        padding: 8px 16px 48px;
+    }
+
+    .results-info {
+        margin-left: 0;
+        margin-bottom: 18px;
+        font-size: 14px;
+    }
+
+    .results-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .game-search-card {
+        padding: 10px;
+    }
+
+    .game-search-card .card-img-container {
+        margin-bottom: 10px;
+    }
+
+    .game-search-card .game-card-title {
+        font-size: 13px;
+        min-height: 36px;
+        padding: 2px 0;
+    }
+
+    .btn-cargar-mas,
+    .clear-search-btn {
+        min-height: 46px;
+        padding: 14px 24px;
+    }
+
+    .no-results-container {
+        margin: 24px auto;
+        padding: 44px 16px;
+    }
+}
 }
 
 @layer spa-busqueda {

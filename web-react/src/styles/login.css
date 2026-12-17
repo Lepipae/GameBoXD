@@ -161,4 +161,34 @@
         margin: 30px 0;
     }
 }
+
+/* Móvil: el panel ocupa casi todo el ancho y los campos no quedan estrechos. */
+@media (max-width: 600px) {
+    .login-container {
+        width: calc(100% - 32px);
+        margin: 24px auto 32px;
+        padding: 16px;
+    }
+
+    .auth-column {
+        padding: 8px 4px;
+    }
+
+    .auth-column h2 {
+        margin-bottom: 20px;
+        font-size: 20px;
+    }
+
+    .divider {
+        margin: 22px 0;
+    }
+
+    .input-group {
+        margin-bottom: 18px;
+    }
+
+    .auth-button {
+        min-height: 48px;
+    }
+}
 }
