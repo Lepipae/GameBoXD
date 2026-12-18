@@ -4,6 +4,7 @@ import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import RubberSegment from '../components/RubberSegment';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
@@ -31,6 +32,18 @@ function formatEstado(estado: string): string {
       return estado;
   }
 }
+
+const ESTADOS_JUEGO: { value: Estado; label: string }[] = [
+  { value: 'noEmpezado', label: 'No Empezado' },
+  { value: 'empezado', label: 'En Progreso' },
+  { value: 'terminado', label: 'Terminado' },
+];
+
+const COLOR_ESTADO: Record<Estado, string> = {
+  noEmpezado: '#FF5A5F',
+  empezado: '#FFD700',
+  terminado: '#00E676',
+};
 
 interface RegistroEntrada extends RegistroColeccion {
   entrada: EntradaLista;
@@ -100,36 +113,22 @@ function EditarEntradaForm({
       <div className="form-group">
         <label>Estado del videojuego</label>
         <div className="status-options">
-          <label className="status-option">
-            <input
-              type="radio"
-              name="edit-status"
-              value="noEmpezado"
-              checked={estado === 'noEmpezado'}
-              onChange={() => setEstado('noEmpezado')}
-            />
-            <span className="status-pill status-noEmpezado">No Empezado</span>
-          </label>
-          <label className="status-option">
-            <input
-              type="radio"
-              name="edit-status"
-              value="empezado"
-              checked={estado === 'empezado'}
-              onChange={() => setEstado('empezado')}
-            />
-            <span className="status-pill status-empezado">En Progreso</span>
-          </label>
-          <label className="status-option">
-            <input
-              type="radio"
-              name="edit-status"
-              value="terminado"
-              checked={estado === 'terminado'}
-              onChange={() => setEstado('terminado')}
-            />
-            <span className="status-pill status-terminado">Terminado</span>
-          </label>
+          <RubberSegment
+            items={ESTADOS_JUEGO}
+            value={estado}
+            onChange={(value) => setEstado(value as Estado)}
+            trackColor="#16171A"
+            thumbColor={COLOR_ESTADO[estado]}
+            textColor="#EDEDED"
+            activeTextColor="#0B0B0C"
+            size="md"
+            radius={8}
+            inset={4}
+            equalSlots
+            draggable
+            aria-label="Estado del videojuego"
+            className="status-segment"
+          />
         </div>
       </div>
 

@@ -740,9 +740,8 @@
         margin: -8px -8px -8px 0;
     }
     #edit-game-form { gap: 16px; }
-    .status-options { flex-wrap: wrap; }
-    .status-option { flex: 1 1 45%; }
-    .status-pill { padding: 12px 8px; }
+    .status-options { width: 100%; }
+    #edit-game-form .status-options .rubber-segment__item { font-size: 10px; padding: 0 6px; }
     .rating-slider-container { padding: 12px; gap: 10px; }
     .rating-slider-container input[type="range"]::-webkit-slider-thumb {
         width: 22px;
@@ -838,62 +837,22 @@
     gap: 20px;
 }
 
-/* Selector de estado con píldoras de radio */
+/* Selector de estado con RubberSegment (React Bits) */
 .status-options {
-    display: flex;
-    gap: 12px;
     margin-top: 5px;
 }
 
-.status-option {
-    flex: 1;
-    cursor: pointer;
-    position: relative;
+.status-options .rubber-segment {
+    display: grid;
+    width: 100%;
+    box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.status-option input[type="radio"] {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.status-pill {
-    display: block;
-    text-align: center;
-    padding: 11px 8px;
-    border-radius: var(--radius-sm);
-    font-size: 11px;
-    font-weight: 800;
+#edit-game-form .status-options .rubber-segment__item {
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    border: 1px solid var(--line-strong);
-    background: var(--surface-2);
-    color: var(--text-dim);
-    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-}
-
-.status-option input[type="radio"]:checked + .status-pill.status-noEmpezado {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: #C2C6CC;
-    color: #FFFFFF;
-}
-
-.status-option input[type="radio"]:checked + .status-pill.status-empezado {
-    background: rgba(255, 215, 0, 0.15);
-    border-color: #FFD700;
-    color: #FFD700;
-}
-
-.status-option input[type="radio"]:checked + .status-pill.status-terminado {
-    background: rgba(0, 230, 118, 0.15);
-    border-color: #00E676;
-    color: #00E676;
-}
-
-.status-pill:hover {
-    border-color: #4A4E55;
-    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 11px;
 }
 
 /* Slider de nota */
