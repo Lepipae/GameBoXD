@@ -13,6 +13,7 @@ import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { ShareButton } from '../components/ShareButton';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -21,6 +22,7 @@ import { eliminarCuenta } from '../services/cuenta';
 import { actualizarIdsListaDesdeEntradas, marcarIdLista } from '../services/lista';
 import { precargarRuta } from '../services/prefetchRutas';
 import { assetUrl } from '../utils/basePath';
+import { rutaLista, urlLista } from '../utils/compartir';
 import { filtrarYOrdenarRegistros, type OrdenColeccion, type RegistroColeccion } from '../utils/collection';
 import type {
   EntradaLista,
@@ -683,13 +685,22 @@ export function MyListPage() {
               >
                 Ajustes de cuenta
               </Link>
+              <ShareButton
+                id="btn-compartir-mi-lista"
+                className="profile-action-link"
+                url={urlLista(user.nombre || '')}
+                title={`Lista de ${user.nombre || 'un usuario'} en GameBoXD`}
+                text="Mira mi lista de videojuegos en GameBoXD"
+                label="Compartir lista"
+                ariaLabel="Compartir mi lista"
+              />
               <Link
-                to={`/usuario/${encodeURIComponent(user.nombre || '')}`}
+                to={rutaLista(user.nombre || '')}
                 className="profile-action-link"
                 onPointerEnter={precargarPerfil}
                 onFocus={precargarPerfil}
               >
-                Ver perfil público
+                Ver mi lista pública
               </Link>
               <button
                 id="btn-delete-account"

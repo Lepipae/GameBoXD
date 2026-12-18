@@ -159,6 +159,22 @@ export interface PerfilPublicoDTO {
   lista: ListaCompleta;
 }
 
+/** GET /api/resenas/{miId} — reseña pública con su juego y autor */
+export interface ResenaPublicaDTO {
+  entrada: EntradaLista;
+  juego: ResumenVideojuego;
+  desarrolladora: ResumenDesarrolladora | null;
+  autor: UsuarioPublicoDTO;
+}
+
+/** GET /api/compartir/listas — metadatos de una lista pública para compartir */
+export interface ListaCompartibleDTO {
+  usuario: UsuarioPublicoDTO;
+  totalJuegos: number;
+  horasJugadas: number;
+  portada: string | null;
+}
+
 /** Body de PUT /api/usuarios/me */
 export interface ActualizarPerfilPayload {
   nombre: string;

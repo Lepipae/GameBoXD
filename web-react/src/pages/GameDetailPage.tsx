@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
+import { ShareButton } from '../components/ShareButton';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,6 +14,7 @@ import { precargarRuta } from '../services/prefetchRutas';
 import { saveReturnUrl } from '../services/redirect';
 import { registrarVisualizacion } from '../services/visualizaciones';
 import { formatearFecha } from '../utils/fecha';
+import { rutaResena, urlResena } from '../utils/compartir';
 import type { FichaJuego, UsuarioPublicoDTO } from '../types/api';
 import '../styles/detalle.css';
 
@@ -22,6 +24,7 @@ const COVER_WIDTHS = [400, 600];
 const precargarBusqueda = () => precargarRuta('busqueda');
 const precargarAdminJuego = () => precargarRuta('adminJuego');
 const precargarPerfil = () => precargarRuta('perfil');
+const precargarResena = () => precargarRuta('resena');
 
 export function GameDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -436,6 +439,8 @@ export function GameDetailPage() {
                     const perfilUrl = tienePerfil
                       ? `/usuario/${encodeURIComponent(autor?.nombre ?? nombreAutor)}`
                       : null;
+                    const idResena = Number(resenya.miId);
+                    const tieneUrlResena = Number.isFinite(idResena) && idResena > 0;
                     return (
                       <div className="review-card" key={`${resenya.miId}-${index}`}>
                         <div className="review-rating">
@@ -467,6 +472,26 @@ export function GameDetailPage() {
                           <div className="review-text-content">
                             &quot;{String(resenya.resenya ?? '')}&quot;
                           </div>
+                          {tieneUrlResena && (
+                            <div className="review-actions">
+                              <Link
+                                to={rutaResena(idResena)}
+                                className="review-permalink"
+                                onPointerEnter={precargarResena}
+                                onFocus={precargarResena}
+                              >
+                                Ver reseña
+                              </Link>
+                              <ShareButton
+                                className="review-share-button"
+                                url={urlResena(idResena)}
+                                title={`Reseña de ${juego?.nombre ?? 'un juego'} por ${nombreAutor} | GameBoXD`}
+                                text={`${nombreAutor} puntuó ${juego?.nombre ?? 'este juego'} con ${(Number.isFinite(notaResenya) ? notaResenya : 0).toFixed(1)}/10 en GameBoXD`}
+                                label="Compartir"
+                                ariaLabel={`Compartir reseña de ${nombreAutor} sobre ${juego?.nombre ?? 'este juego'}`}
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

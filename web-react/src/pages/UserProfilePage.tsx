@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { GameImage } from '../components/GameImage';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Navbar } from '../components/Navbar';
+import { ShareButton } from '../components/ShareButton';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { PerfilNoEncontradoError, cargarPerfilPublico } from '../services/perfil';
 import { precargarRuta } from '../services/prefetchRutas';
+import { rutaResena, urlLista } from '../utils/compartir';
 import { filtrarYOrdenarRegistros, type OrdenColeccion, type RegistroColeccion } from '../utils/collection';
 import type {
   EntradaLista,
@@ -21,6 +23,7 @@ import '../styles/perfil.css';
 
 const precargarDetalle = () => precargarRuta('detalle');
 const precargarCuenta = () => precargarRuta('cuenta');
+const precargarResena = () => precargarRuta('resena');
 
 const ETIQUETA_ESTADO: Record<Estado, string> = {
   noEmpezado: 'No Empezado',
@@ -39,6 +42,8 @@ interface RegistroPerfil extends RegistroColeccion {
 
 export function UserProfilePage() {
   const { nombre: parametroNombre } = useParams<{ nombre: string }>();
+  const { pathname } = useLocation();
+  const modoLista = pathname.startsWith('/lista/');
   const nombre = parametroNombre ?? '';
   const { isAuthenticated, user: usuarioSesion } = useAuth();
 
@@ -174,6 +179,11 @@ export function UserProfilePage() {
       (usuarioSesion.miId === perfil.usuario.miId || usuarioSesion.nombre === perfil.usuario.nombre),
   );
 
+  useEffect(() => {
+    if (!perfil) return;
+    document.title = `${modoLista ? 'Lista' : 'Perfil'} de ${perfil.usuario.nombre} | GameBoXD`;
+  }, [perfil, modoLista]);
+
   const stats = perfil
     ? [
         { etiqueta: 'Juegos', valor: String(resumen.total) },
@@ -244,15 +254,28 @@ export function UserProfilePage() {
                     />
                   </div>
                   <div className="profile-info">
-                    <p className="profile-eyebrow">Perfil público</p>
+                    <p className="profile-eyebrow">{modoLista ? 'Lista pública' : 'Perfil público'}</p>
                     <h1 id="perfil-nombre" className="perfil-nombre">
                       {perfil.usuario.nombre}
                     </h1>
-                    <p>Colección, progreso y reseñas de videojuegos.</p>
+                    <p>
+                      {modoLista
+                        ? 'Colección pública de videojuegos.'
+                        : 'Colección, progreso y reseñas de videojuegos.'}
+                    </p>
                   </div>
                 </div>
-                {esPropio && (
-                  <div className="perfil-acciones">
+                <div className="perfil-acciones">
+                  <ShareButton
+                    id="btn-compartir-lista"
+                    className="profile-action-link"
+                    url={urlLista(perfil.usuario.nombre)}
+                    title={`Lista de ${perfil.usuario.nombre} en GameBoXD`}
+                    text={`Descubre la lista de ${perfil.usuario.nombre} (${resumen.total} ${resumen.total === 1 ? 'juego' : 'juegos'}) en GameBoXD`}
+                    label="Compartir lista"
+                    ariaLabel={`Compartir lista de ${perfil.usuario.nombre}`}
+                  />
+                  {esPropio && (
                     <Link
                       to="/cuenta"
                       className="profile-action-link"
@@ -261,8 +284,8 @@ export function UserProfilePage() {
                     >
                       Ajustes de cuenta
                     </Link>
-                  </div>
-                )}
+                  )}
+                </div>
               </section>
 
               <section className="perfil-stats" aria-label="Estadísticas del perfil">
@@ -414,6 +437,14 @@ export function UserProfilePage() {
                           <div className="game-review-box">
                             <span className="stat-label">Reseña</span>
                             <p className="review-text">&quot;{entrada.resenya}&quot;</p>
+                            <Link
+                              to={rutaResena(entrada.miId)}
+                              className="review-permalink"
+                              onPointerEnter={precargarResena}
+                              onFocus={precargarResena}
+                            >
+                              Ver reseña
+                            </Link>
                           </div>
                         )}
                       </div>

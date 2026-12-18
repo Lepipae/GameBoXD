@@ -13,7 +13,8 @@ export type RutaApp =
   | 'admin'
   | 'adminJuego'
   | 'perfil'
-  | 'cuenta';
+  | 'cuenta'
+  | 'resena';
 
 type ModuloRuta = { default: ComponentType };
 
@@ -38,6 +39,8 @@ const cargadores: Record<RutaApp, () => Promise<ModuloRuta>> = {
     import('../pages/AccountSettingsPage').then((modulo) => ({
       default: modulo.AccountSettingsPage,
     })),
+  resena: () =>
+    import('../pages/ReviewSharePage').then((modulo) => ({ default: modulo.ReviewSharePage })),
 };
 
 const enCurso = new Map<RutaApp, Promise<ModuloRuta>>();

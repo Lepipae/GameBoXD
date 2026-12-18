@@ -92,6 +92,19 @@ public class EntradaListaService {
     }
 
     /**
+     * Obtiene todas las entradas de lista de la base de datos.
+     *
+     * <p>La usa el índice de reseñas públicas y listas compartibles que
+     * alimenta el prerender; se resuelve en una sola consulta y los servicios
+     * que la consumen agrupan en memoria.</p>
+     *
+     * @return Todas las entradas de lista.
+     */
+    public List<EntradaLista> obtenerTodas() {
+        return Optional.ofNullable(entradaListaRepo.findAll()).orElseGet(List::of);
+    }
+
+    /**
      * Devuelve el videojuego al que pertenecen más entradas de lista (el más
      * "reseñado" de cara al hero del index).
      *

@@ -1,0 +1,263 @@
+@layer compartir {
+/* Botones de compartir y página pública de una reseña. */
+
+.share-button {
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.share-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.share-button.profile-action-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Acciones dentro de las tarjetas de reseña de la ficha */
+.review-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+}
+
+.review-permalink {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+}
+
+.review-permalink:hover {
+    color: #FF6A26;
+    text-decoration: underline;
+}
+
+.review-share-button {
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.review-share-button:hover {
+    background: rgba(255, 75, 0, 0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* Página /resena/:id */
+.review-page {
+    max-width: 960px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.review-detail-card {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+}
+
+.review-detail-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 22px;
+}
+
+.review-detail-cover {
+    display: block;
+    width: 180px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: #0B0E14;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.review-detail-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+}
+
+.review-detail-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+}
+
+.review-detail-meta h1 {
+    color: #FFFFFF;
+    font-size: clamp(24px, 4vw, 34px);
+    font-weight: 900;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.review-detail-author {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-dim);
+    font-size: 14px;
+    flex-wrap: wrap;
+}
+
+.review-detail-author a {
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.review-detail-author a:hover {
+    color: #FF6A26;
+    text-decoration: underline;
+}
+
+.review-detail-stats {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.review-detail-rating {
+    background: var(--accent);
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 900;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+}
+
+.review-detail-stat {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 8px 10px;
+}
+
+.review-detail-date {
+    color: var(--text-dim);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.review-detail-game-link {
+    margin-top: 0;
+}
+
+.review-detail-back {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    margin-right: auto;
+}
+
+.review-detail-back:hover {
+    color: var(--accent);
+}
+
+.review-detail-quote {
+    margin: 0;
+    border-left: 3px solid var(--accent);
+    padding: 6px 0 6px 20px;
+    color: var(--text);
+    font-size: 18px;
+    line-height: 1.65;
+    font-style: italic;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.review-detail-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+}
+
+.review-detail-actions .review-share-button {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--text);
+    font-size: 12px;
+    padding: 12px 18px;
+}
+
+.review-detail-actions .review-share-button:hover {
+    background: rgba(255, 75, 0, 0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+@media (max-width: 600px) {
+    .review-detail-card {
+        padding: 18px 16px;
+        gap: 18px;
+    }
+
+    .review-detail-header {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .review-detail-meta {
+        width: 100%;
+    }
+
+    .review-detail-quote {
+        font-size: 16px;
+        padding-left: 14px;
+    }
+
+    .review-detail-actions {
+        justify-content: stretch;
+    }
+
+    .review-detail-actions .review-share-button {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .perfil-acciones .profile-action-link {
+        min-height: 44px;
+    }
+}
+}

@@ -7,9 +7,15 @@ import org.junit.jupiter.api.Test;
 import org.palomafp.apijuegos.api.modelo.EntradaLista;
 import org.palomafp.apijuegos.api.modelo.Usuario;
 import org.palomafp.apijuegos.api.modelo.dto.ListaCompleta;
+import org.palomafp.apijuegos.api.modelo.dto.ListaCompartibleDTO;
+import org.palomafp.apijuegos.api.modelo.dto.ResenaPublicaDTO;
+import org.palomafp.apijuegos.api.modelo.dto.ResumenVideojuego;
+import org.palomafp.apijuegos.api.modelo.dto.UsuarioPublicoDTO;
 import org.palomafp.apijuegos.api.modelo.enums.Rol;
 import org.palomafp.apijuegos.api.repositories.UsuarioRepo;
+import org.palomafp.apijuegos.api.services.CompartirService;
 import org.palomafp.apijuegos.api.services.ListaService;
+import org.palomafp.apijuegos.api.services.ResenaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -63,6 +69,12 @@ class AutorizacionIntegrationTest {
 
     @MockitoBean
     private ListaService listaService;
+
+    @MockitoBean
+    private ResenaService resenaService;
+
+    @MockitoBean
+    private CompartirService compartirService;
 
     /**
      * Registra un usuario en el repositorio simulado y devuelve un token JWT real
@@ -133,6 +145,41 @@ class AutorizacionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.nombre").value("revisor"))
                 .andExpect(jsonPath("$.lista.entradas").isArray());
+    }
+
+    @Test
+    @DisplayName("Anonimo puede ver una resena publica por su id")
+    void anonimoLeeResenaPublica() throws Exception {
+        EntradaLista entrada = new EntradaLista();
+        entrada.setMiId(5L);
+        entrada.setResenya("Buen juego");
+        when(resenaService.obtener(5L)).thenReturn(new ResenaPublicaDTO(
+                entrada,
+                new ResumenVideojuego(null, 10L, "Hollow Knight", null, 9.0, 1, List.of()),
+                null,
+                new UsuarioPublicoDTO(1, "ana", null)));
+
+        mockMvc.perform(get("/api/resenas/5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.juego.nombre").value("Hollow Knight"))
+                .andExpect(jsonPath("$.autor.nombre").value("ana"));
+    }
+
+    @Test
+    @DisplayName("Anonimo puede ver el indice de resenas y listas compartibles")
+    void anonimoLeeIndicesCompartibles() throws Exception {
+        when(resenaService.obtenerTodas()).thenReturn(List.of());
+        when(compartirService.obtenerListas()).thenReturn(List.of(
+                new ListaCompartibleDTO(new UsuarioPublicoDTO(1, "ana", null), 2, 15, null)));
+
+        mockMvc.perform(get("/api/resenas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+
+        mockMvc.perform(get("/api/compartir/listas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].usuario.nombre").value("ana"))
+                .andExpect(jsonPath("$[0].totalJuegos").value(2));
     }
 
     @Test

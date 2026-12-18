@@ -50,6 +50,17 @@ class EntradaListaServiceTest {
     }
 
     @Test
+    void obtenerTodasDevuelveLasEntradasDelRepositorio() {
+        EntradaLista e = new EntradaLista();
+        when(entradaListaRepo.findAll()).thenReturn(List.of(e));
+
+        List<EntradaLista> result = entradaListaService.obtenerTodas();
+
+        assertEquals(1, result.size());
+        verify(entradaListaRepo).findAll();
+    }
+
+    @Test
     void findById() {
         EntradaLista e = new EntradaLista();
         e.setMiId(1L);
