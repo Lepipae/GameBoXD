@@ -1071,3 +1071,250 @@
   margin-top: 5px;
 }
 }
+
+@layer lista {
+/* --- «Elige por mí»: juego aleatorio del backlog --- */
+.collection-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.collection-title-row .section-title {
+    margin: 0;
+}
+
+.pick-for-me-button {
+    background: var(--accent);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+    padding: 12px 18px;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.pick-for-me-button:hover:not(:disabled) {
+    background: #FF6A26;
+}
+
+.pick-for-me-button:active:not(:disabled) {
+    background: var(--accent-deep);
+    color: #FFFFFF;
+}
+
+.pick-for-me-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.pick-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.pick-intro {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.pick-intro strong {
+    color: var(--text);
+}
+
+.pick-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.pick-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.pick-field label {
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+}
+
+.pick-field select {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    padding: 12px;
+    cursor: pointer;
+}
+
+.pick-field select:hover {
+    border-color: #4A4E55;
+}
+
+.pick-field select:focus {
+    border-color: var(--accent);
+}
+
+.pick-field select option {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.pick-count {
+    color: var(--text-dim);
+    font-size: 13px;
+}
+
+.pick-empty,
+.pick-placeholder {
+    background: var(--surface-2);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.pick-result {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    padding: 16px;
+}
+
+.pick-result-cover {
+    display: block;
+    width: 112px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: #0B0E14;
+}
+
+.pick-result-cover img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    display: block;
+}
+
+.pick-result-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pick-result-kicker {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+.pick-result-info h3 {
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.pick-result-dev {
+    color: var(--text-dim);
+    font-size: 13px;
+}
+
+.pick-result-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.pick-result-tag {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--text-dim);
+    font-size: 11px;
+    padding: 3px 8px;
+}
+
+.pick-result-link {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 10px 16px;
+}
+
+.pick-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.pick-actions .btn-primary,
+.pick-actions .btn-secondary {
+    margin: 0;
+}
+
+.pick-actions .btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .collection-title-row {
+        align-items: stretch;
+    }
+
+    .pick-for-me-button {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .pick-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .pick-result {
+        flex-direction: column;
+    }
+
+    .pick-result-cover {
+        width: 112px;
+    }
+
+    .pick-actions {
+        flex-direction: column-reverse;
+    }
+
+    .pick-actions button {
+        width: 100%;
+        min-height: 44px;
+    }
+}
+}

@@ -65,6 +65,9 @@ const COLOR_ESTADO: Record<Estado, string> = {
 };
 const precargarCuenta = () => precargarRuta('cuenta');
 const precargarPerfil = () => precargarRuta('perfil');
+const precargarDetalle = () => precargarRuta('detalle');
+const compararTexto = (a: string, b: string) =>
+  a.localeCompare(b, 'es', { sensitivity: 'base' });
 
 interface RegistroEntrada extends RegistroColeccion {
   entrada: EntradaLista;
@@ -327,6 +330,53 @@ const GameListCard = memo(function GameListCard({
   );
 });
 
+function PickResultadoCard({ registro }: { registro: RegistroEntrada }) {
+  const juego = registro.juego;
+  if (!juego) return null;
+  const tags = Array.isArray(juego.tags) ? juego.tags.filter(Boolean) : [];
+  return (
+    <div className="pick-result" id="pick-result">
+      <Link
+        to={`/juego/${juego.miId}`}
+        className="pick-result-cover"
+        aria-label={`Ver ficha de ${juego.nombre}`}
+        onPointerEnter={precargarDetalle}
+        onFocus={precargarDetalle}
+      >
+        <GameImage
+          url={juego.urlImagen}
+          alt={juego.nombre}
+          width={300}
+          loading="lazy"
+          decoding="async"
+        />
+      </Link>
+      <div className="pick-result-info">
+        <p className="pick-result-kicker">Te toca jugar a…</p>
+        <h3 id="pick-result-name">{juego.nombre}</h3>
+        <p className="pick-result-dev">{registro.desarrolladora || 'Estudio Desconocido'}</p>
+        {tags.length > 0 && (
+          <div className="pick-result-tags">
+            {tags.map((tag) => (
+              <span key={tag} className="pick-result-tag">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+        <Link
+          to={`/juego/${juego.miId}`}
+          className="browse-link-button pick-result-link"
+          onPointerEnter={precargarDetalle}
+          onFocus={precargarDetalle}
+        >
+          Ver ficha
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function MyListPage() {
   const { user, token, logout, clearAuth } = useAuth();
   const { showToast } = useToast();
@@ -342,6 +392,10 @@ export function MyListPage() {
   const [entradaEditando, setEntradaEditando] = useState<EntradaLista | null>(null);
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
   const [borrandoCuenta, setBorrandoCuenta] = useState(false);
+  const [pickAbierto, setPickAbierto] = useState(false);
+  const [pickTag, setPickTag] = useState('');
+  const [pickDev, setPickDev] = useState('');
+  const [pickResultado, setPickResultado] = useState<RegistroEntrada | null>(null);
 
   const cargarMiLista = useCallback(
     async (idUsuario: number) => {
@@ -376,13 +430,16 @@ export function MyListPage() {
   }, [miId, cargarMiLista]);
 
   useEffect(() => {
-    if (!entradaEditando) return;
+    if (!entradaEditando && !pickAbierto) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setEntradaEditando(null);
+      if (event.key === 'Escape') {
+        setEntradaEditando(null);
+        setPickAbierto(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [entradaEditando]);
+  }, [entradaEditando, pickAbierto]);
 
   const registros = useMemo<RegistroEntrada[]>(() => {
     return entradas.map((entrada) => {
@@ -407,6 +464,51 @@ export function MyListPage() {
     () => filtrarYOrdenarRegistros(registros, { texto, orden }),
     [registros, texto, orden],
   );
+
+  const pendientes = useMemo(
+    () =>
+      registros.filter(
+        (registro) => registro.entrada.estado === 'noEmpezado' && Boolean(registro.juego),
+      ),
+    [registros],
+  );
+
+  const tagsDisponibles = useMemo(() => {
+    const tags = new Set<string>();
+    for (const registro of pendientes) {
+      for (const tag of registro.juego?.tags ?? []) {
+        const limpio = String(tag).trim();
+        if (limpio) tags.add(limpio);
+      }
+    }
+    return [...tags].sort(compararTexto);
+  }, [pendientes]);
+
+  const devsDisponibles = useMemo(() => {
+    const devs = new Set<string>();
+    for (const registro of pendientes) {
+      if (registro.desarrolladora && registro.desarrolladora !== 'Estudio Desconocido') {
+        devs.add(registro.desarrolladora);
+      }
+    }
+    return [...devs].sort(compararTexto);
+  }, [pendientes]);
+
+  const candidatosPick = useMemo(
+    () =>
+      pendientes.filter((registro) => {
+        const coincideTag =
+          !pickTag || (registro.juego?.tags ?? []).map((tag) => String(tag).trim()).includes(pickTag);
+        const coincideDev = !pickDev || registro.desarrolladora === pickDev;
+        return coincideTag && coincideDev;
+      }),
+    [pendientes, pickTag, pickDev],
+  );
+
+  const resultadoPick =
+    pickResultado && candidatosPick.some((item) => item.entrada.miId === pickResultado.entrada.miId)
+      ? pickResultado
+      : null;
 
   const total = registros.length;
   const hayConsulta = texto.trim().length > 0;
@@ -464,6 +566,49 @@ export function MyListPage() {
     },
     [showToast, token],
   );
+
+  const elegirAleatorio = (
+    candidatos: RegistroEntrada[],
+    excluirMiId?: number | null,
+  ): RegistroEntrada | null => {
+    if (candidatos.length === 0) return null;
+    const disponibles =
+      excluirMiId != null && candidatos.length > 1
+        ? candidatos.filter((item) => item.entrada.miId !== excluirMiId)
+        : candidatos;
+    const indice = Math.min(
+      disponibles.length - 1,
+      Math.floor(Math.random() * disponibles.length),
+    );
+    return disponibles[Math.max(0, indice)] ?? null;
+  };
+
+  const abrirElegirPorMi = () => {
+    setPickTag('');
+    setPickDev('');
+    setPickResultado(elegirAleatorio(pendientes));
+    setPickAbierto(true);
+  };
+
+  const handleCambiarPickTag = (valor: string) => {
+    setPickTag(valor);
+    setPickResultado(null);
+  };
+
+  const handleCambiarPickDev = (valor: string) => {
+    setPickDev(valor);
+    setPickResultado(null);
+  };
+
+  const handleLimpiarFiltrosPick = () => {
+    setPickTag('');
+    setPickDev('');
+    setPickResultado(null);
+  };
+
+  const handleElegirJuego = () => {
+    setPickResultado(elegirAleatorio(candidatosPick, pickResultado?.entrada.miId ?? null));
+  };
 
   const handleLogout = () => {
     logout();
@@ -561,7 +706,19 @@ export function MyListPage() {
             </div>
           </div>
 
-          <h1 className="section-title">Mi Colección</h1>
+          <div className="collection-title-row">
+            <h1 className="section-title">Mi Colección</h1>
+            <button
+              id="btn-elegir-por-mi"
+              className="pick-for-me-button"
+              type="button"
+              aria-haspopup="dialog"
+              disabled={cargando}
+              onClick={abrirElegirPorMi}
+            >
+              Elige por mí
+            </button>
+          </div>
 
           <div
             id="collection-controls"
@@ -708,6 +865,123 @@ export function MyListPage() {
               showToast={showToast}
             />
           )}
+        </div>
+      </div>
+
+      <div
+        id="pick-modal"
+        className={`modal${pickAbierto ? '' : ' hidden'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pick-modal-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setPickAbierto(false);
+        }}
+      >
+        <div className="modal-content pick-modal-content">
+          <div className="modal-header">
+            <h2 id="pick-modal-title">Elige por mí</h2>
+            <button
+              id="close-pick-modal-btn"
+              className="close-modal"
+              type="button"
+              aria-label="Cerrar selector aleatorio"
+              onClick={() => setPickAbierto(false)}
+            >
+              &times;
+            </button>
+          </div>
+
+          <div className="pick-form">
+            <p className="pick-intro">
+              Un juego aleatorio de tu lista de <strong>No Empezado</strong>. Puedes filtrar por
+              etiqueta o desarrolladora.
+            </p>
+
+            {pendientes.length === 0 ? (
+              <div id="pick-empty" className="pick-empty" role="status">
+                No tienes juegos marcados como No Empezado. Cambia el estado de algún juego y vuelve
+                a intentarlo.
+              </div>
+            ) : (
+              <>
+                <div className="pick-filters">
+                  <div className="pick-field">
+                    <label htmlFor="pick-tag-filter">Etiqueta</label>
+                    <select
+                      id="pick-tag-filter"
+                      value={pickTag}
+                      onChange={(event) => handleCambiarPickTag(event.target.value)}
+                    >
+                      <option value="">Todas las etiquetas</option>
+                      {tagsDisponibles.map((tag) => (
+                        <option key={tag} value={tag}>
+                          {tag}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pick-field">
+                    <label htmlFor="pick-dev-filter">Desarrolladora</label>
+                    <select
+                      id="pick-dev-filter"
+                      value={pickDev}
+                      onChange={(event) => handleCambiarPickDev(event.target.value)}
+                    >
+                      <option value="">Todas las desarrolladoras</option>
+                      {devsDisponibles.map((dev) => (
+                        <option key={dev} value={dev}>
+                          {dev}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <p id="pick-count" className="pick-count" role="status" aria-live="polite">
+                  {candidatosPick.length === 0
+                    ? 'No hay juegos pendientes con esos filtros.'
+                    : `${candidatosPick.length} ${
+                        candidatosPick.length === 1 ? 'juego disponible' : 'juegos disponibles'
+                      }`}
+                </p>
+
+                {resultadoPick ? (
+                  <PickResultadoCard registro={resultadoPick} />
+                ) : candidatosPick.length > 0 ? (
+                  <p className="pick-placeholder">
+                    Elige los filtros que quieras y pulsa «Elegir juego».
+                  </p>
+                ) : (
+                  <div className="pick-empty" role="status">
+                    No hay juegos pendientes con esos filtros. Prueba a quitar alguno.
+                  </div>
+                )}
+
+                <div className="pick-actions">
+                  {(pickTag || pickDev) && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={handleLimpiarFiltrosPick}
+                    >
+                      Limpiar filtros
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    id="btn-pick-game"
+                    className="btn-primary"
+                    disabled={candidatosPick.length === 0}
+                    onClick={handleElegirJuego}
+                  >
+                    {resultadoPick ? 'Elegir otro' : 'Elegir juego'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </>
