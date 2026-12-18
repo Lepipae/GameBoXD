@@ -1,10 +1,18 @@
-import { memo, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { LoadingSpinner } from '../components/LoadingSpinner';
-import RubberSegment from '../components/RubberSegment';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
@@ -32,6 +40,14 @@ function formatEstado(estado: string): string {
       return estado;
   }
 }
+
+// El selector importa motion: se carga solo cuando se necesita (al pasar el
+// puntero o el foco por "Editar" o al abrir el modal).
+const importarRubberSegment = () => import('../components/RubberSegment');
+const precargarRubberSegment = () => {
+  void importarRubberSegment();
+};
+const RubberSegment = lazy(importarRubberSegment);
 
 const ESTADOS_JUEGO: { value: Estado; label: string }[] = [
   { value: 'noEmpezado', label: 'No Empezado' },
@@ -113,22 +129,24 @@ function EditarEntradaForm({
       <div className="form-group">
         <label>Estado del videojuego</label>
         <div className="status-options">
-          <RubberSegment
-            items={ESTADOS_JUEGO}
-            value={estado}
-            onChange={(value) => setEstado(value as Estado)}
-            trackColor="#16171A"
-            thumbColor={COLOR_ESTADO[estado]}
-            textColor="#EDEDED"
-            activeTextColor="#0B0B0C"
-            size="md"
-            radius={8}
-            inset={4}
-            equalSlots
-            draggable
-            aria-label="Estado del videojuego"
-            className="status-segment"
-          />
+          <Suspense fallback={<div className="status-segment-fallback" aria-hidden="true" />}>
+            <RubberSegment
+              items={ESTADOS_JUEGO}
+              value={estado}
+              onChange={(value) => setEstado(value as Estado)}
+              trackColor="#16171A"
+              thumbColor={COLOR_ESTADO[estado]}
+              textColor="#EDEDED"
+              activeTextColor="#0B0B0C"
+              size="md"
+              radius={8}
+              inset={4}
+              equalSlots
+              draggable
+              aria-label="Estado del videojuego"
+              className="status-segment"
+            />
+          </Suspense>
         </div>
       </div>
 
@@ -286,6 +304,8 @@ const GameListCard = memo(function GameListCard({
             className="edit-entry-button"
             type="button"
             onClick={() => onEditar(entrada)}
+            onPointerEnter={precargarRubberSegment}
+            onFocus={precargarRubberSegment}
           >
             Editar
           </button>

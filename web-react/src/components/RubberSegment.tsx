@@ -10,7 +10,15 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import {
+  LazyMotion,
+  animate,
+  domAnimation,
+  m,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from 'motion/react';
 
 import './RubberSegment.css';
 
@@ -407,52 +415,54 @@ export default function RubberSegment({
   } as CSSProperties;
 
   return (
-    <div
-      ref={trackRef}
-      role="radiogroup"
+    <LazyMotion features={domAnimation} strict>
+      <div
+        ref={trackRef}
+        role="radiogroup"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
       data-equal={equalSlots ? '' : undefined}
       data-draggable={draggable && !disabled ? '' : undefined}
-      className={`rubber-segment${className ? ` ${className}` : ''}`}
-      style={cssVars}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onLostPointerCapture={handlePointerCancel}
-    >
-      {list.map((item, i) => (
-        <button
-          key={item.value}
-          ref={(el) => {
-            itemRefs.current[i] = el;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={i === index}
-          tabIndex={i === index ? 0 : -1}
-          disabled={disabled}
-          className="rubber-segment__item"
-          onPointerDown={(e) => handlePointerDown(e, i)}
-          onKeyDown={handleKeyDown}
-          onClick={(e) => {
-            if (e.detail !== 0 || i === index) return;
-            commit(i);
-            travel(index, i);
-          }}
-        >
-          {item.icon}
-          {item.label}
-        </button>
-      ))}
-      <motion.div className="rubber-segment__thumb" aria-hidden="true" style={{ clipPath }}>
-        {list.map((item) => (
-          <span key={item.value} className="rubber-segment__item rubber-segment__copy">
+        className={`rubber-segment${className ? ` ${className}` : ''}`}
+        style={cssVars}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handlePointerCancel}
+      >
+        {list.map((item, i) => (
+          <button
+            key={item.value}
+            ref={(el) => {
+              itemRefs.current[i] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={i === index}
+            tabIndex={i === index ? 0 : -1}
+            disabled={disabled}
+            className="rubber-segment__item"
+            onPointerDown={(e) => handlePointerDown(e, i)}
+            onKeyDown={handleKeyDown}
+            onClick={(e) => {
+              if (e.detail !== 0 || i === index) return;
+              commit(i);
+              travel(index, i);
+            }}
+          >
             {item.icon}
             {item.label}
-          </span>
+          </button>
         ))}
-      </motion.div>
-    </div>
+        <m.div className="rubber-segment__thumb" aria-hidden="true" style={{ clipPath }}>
+          {list.map((item) => (
+            <span key={item.value} className="rubber-segment__item rubber-segment__copy">
+              {item.icon}
+              {item.label}
+            </span>
+          ))}
+        </m.div>
+      </div>
+    </LazyMotion>
   );
 }
