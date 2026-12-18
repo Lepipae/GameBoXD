@@ -65,6 +65,7 @@ function mockFetchPermisivo() {
     if (u.includes('/videojuegos/pagina')) {
       return jsonResponse({ content: [], page: 0, size: 24, totalElements: 0, totalPages: 0 });
     }
+    if (u.includes('/visualizaciones')) return jsonResponse({ visualizaciones: 1 });
     if (u.includes('/videojuegos/recomendaciones')) return jsonResponse([]);
     if (u.includes('/videojuegos/mas-resenyas')) {
       return jsonResponse({ error: 'sin datos' }, 404);

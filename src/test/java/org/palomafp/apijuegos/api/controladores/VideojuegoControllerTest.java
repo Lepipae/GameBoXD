@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Videojuego;
+import org.palomafp.apijuegos.api.modelo.dto.PaginaVideojuegos;
 import org.palomafp.apijuegos.api.services.VideojuegoService;
 import org.springframework.http.ResponseEntity;
 
@@ -82,6 +83,31 @@ class VideojuegoControllerTest {
     }
 
     @Test
+    void buscarPasaElOrdenAlServicio() {
+        PaginaVideojuegos pagina = PaginaVideojuegos.de(List.of(), 0, 24, 0);
+        when(videojuegoService.buscar(null, null, null, 0, 24, "fecha-salida"))
+                .thenReturn(pagina);
+
+        ResponseEntity<PaginaVideojuegos> respuesta =
+                videojuegoController.buscar(null, null, null, 0, 24, "fecha-salida");
+
+        assertEquals(200, respuesta.getStatusCode().value());
+        assertEquals("0", respuesta.getHeaders().getFirst("X-Total-Count"));
+        verify(videojuegoService, times(1)).buscar(null, null, null, 0, 24, "fecha-salida");
+    }
+
+    @Test
+    void registrarVisualizacionDevuelveElTotalActualizado() {
+        when(videojuegoService.registrarVisualizacion(5L)).thenReturn(9L);
+
+        var respuesta = videojuegoController.registrarVisualizacion(5L);
+
+        assertNotNull(respuesta.getBody());
+        assertEquals(9L, respuesta.getBody().visualizaciones());
+        verify(videojuegoService, times(1)).registrarVisualizacion(5L);
+    }
+
+    @Test
     void guardar() {
         Videojuego v = new Videojuego();
         when(videojuegoService.guardar(v)).thenReturn(v);
@@ -101,6 +127,7 @@ class VideojuegoControllerTest {
         existente.setId("mongo-id");
         existente.setMiId(5L);
         existente.setNombre("Viejo");
+        existente.setVisualizaciones(17L);
 
         Videojuego cambios = new Videojuego();
         cambios.setNombre("Nuevo");
@@ -108,6 +135,8 @@ class VideojuegoControllerTest {
         cambios.setUrlImagen("https://x.com/a.png");
         cambios.setNotaMedia(8.5);
         cambios.setIdDesarrolladora(3);
+        cambios.setFechaSalida("2024-03-15");
+        cambios.setVisualizaciones(999L);
         cambios.setTags(Arrays.asList(" RPG ", "", "RPG", "Accion"));
 
         when(videojuegoService.obtenerPorId(5L)).thenReturn(existente);
@@ -122,6 +151,8 @@ class VideojuegoControllerTest {
         assertEquals("Nueva descripcion", result.getDescripcion());
         assertEquals(8.5, result.getNotaMedia());
         assertEquals(3, result.getIdDesarrolladora());
+        assertEquals("2024-03-15", result.getFechaSalida());
+        assertEquals(17L, result.getVisualizaciones());
         assertEquals(List.of("RPG", "Accion"), result.getTags());
         verify(videojuegoService, times(1)).guardar(existente);
     }

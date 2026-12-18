@@ -130,6 +130,108 @@ describe('SearchPage — paginación del servidor', () => {
     expect(ultimaUrl.searchParams.get('page')).toBe('0');
   });
 
+  it('muestra el selector de orden y empieza por relevancia', async () => {
+    const fetchMock = vi.fn(async (_url: string | URL) =>
+      jsonResponse({
+        content: JUEGOS.slice(0, 24),
+        page: 0,
+        size: 24,
+        totalElements: JUEGOS.length,
+        totalPages: 2,
+      } satisfies PaginaVideojuegos),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderRuta('/busqueda', <SearchPage />, ['/busqueda']);
+
+    await waitFor(() => {
+      expect(document.querySelectorAll('#results-grid .game-search-card')).toHaveLength(24);
+    });
+    const select = document.getElementById('search-sort-select') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(select.value).toBe('relevancia');
+    expect([...select.options].map((o) => o.value)).toEqual([
+      'relevancia',
+      'alfabetico',
+      'fecha-salida',
+    ]);
+    const primerUrl = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(primerUrl.searchParams.get('orden')).toBe('relevancia');
+  });
+
+  it('al cambiar el orden recarga desde la página 0 con el nuevo orden y conserva la búsqueda', async () => {
+    const fetchMock = vi.fn(async (url: string | URL) => {
+      const u = new URL(String(url));
+      const page = Number(u.searchParams.get('page') || 0);
+      return jsonResponse({
+        content: JUEGOS.slice(page * 24, page * 24 + 24),
+        page,
+        size: 24,
+        totalElements: JUEGOS.length,
+        totalPages: 2,
+      } satisfies PaginaVideojuegos);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderRuta('/busqueda', <SearchPage />, ['/busqueda?q=prueba']);
+    await waitFor(() => {
+      expect(document.querySelectorAll('#results-grid .game-search-card')).toHaveLength(24);
+    });
+
+    fireEvent.change(document.getElementById('search-sort-select')!, {
+      target: { value: 'alfabetico' },
+    });
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+    const ultimaUrl = new URL(String(fetchMock.mock.calls[fetchMock.mock.calls.length - 1][0]));
+    expect(ultimaUrl.searchParams.get('q')).toBe('prueba');
+    expect(ultimaUrl.searchParams.get('orden')).toBe('alfabetico');
+    expect(ultimaUrl.searchParams.get('page')).toBe('0');
+    expect((document.getElementById('search-sort-select') as HTMLSelectElement).value).toBe(
+      'alfabetico',
+    );
+
+    fireEvent.change(document.getElementById('search-sort-select')!, {
+      target: { value: 'fecha-salida' },
+    });
+    await waitFor(() => {
+      const ultima = new URL(
+        String(fetchMock.mock.calls[fetchMock.mock.calls.length - 1][0]),
+      );
+      expect(ultima.searchParams.get('orden')).toBe('fecha-salida');
+    });
+  });
+
+  it('lee el orden inicial de la URL y usa relevancia si no es válido', async () => {
+    const fetchMock = vi.fn(async (_url: string | URL) =>
+      jsonResponse({ content: [], page: 0, size: 24, totalElements: 0, totalPages: 0 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const vista = renderRuta('/busqueda', <SearchPage />, ['/busqueda?orden=fecha-salida']);
+    await waitFor(() => {
+      expect(document.querySelector('.no-results-container')).not.toBeNull();
+    });
+    expect((document.getElementById('search-sort-select') as HTMLSelectElement).value).toBe(
+      'fecha-salida',
+    );
+    expect(
+      new URL(String(fetchMock.mock.calls[0][0])).searchParams.get('orden'),
+    ).toBe('fecha-salida');
+    vista.unmount();
+
+    fetchMock.mockClear();
+    renderRuta('/busqueda', <SearchPage />, ['/busqueda?orden=inventado']);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+    expect(
+      new URL(String(fetchMock.mock.calls[0][0])).searchParams.get('orden'),
+    ).toBe('relevancia');
+  });
+
   it('muestra la vista de sin resultados con botón para limpiar la búsqueda', async () => {
     vi.stubGlobal(
       'fetch',

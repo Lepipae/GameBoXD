@@ -9,16 +9,30 @@ import { Pagination } from '../components/Pagination';
 import { apiFetch } from '../services/api';
 import { tieneUrlImagen } from '../services/imagenes';
 import { assetUrl } from '../utils/basePath';
-import type { PaginaVideojuegos, ResumenVideojuego } from '../types/api';
+import type { OrdenBusqueda, PaginaVideojuegos, ResumenVideojuego } from '../types/api';
 import '../styles/busqueda.css';
 
 export const PAGE_SIZE = 24;
+
+const ORDENES: ReadonlyArray<{ valor: OrdenBusqueda; etiqueta: string }> = [
+  { valor: 'relevancia', etiqueta: 'Relevancia' },
+  { valor: 'alfabetico', etiqueta: 'Alfabético (A-Z)' },
+  { valor: 'fecha-salida', etiqueta: 'Fecha de salida (más recientes)' },
+];
+
+/** Normaliza el parámetro `orden` de la URL; cualquier valor no válido usa relevancia. */
+export function normalizarOrden(valor: string | null | undefined): OrdenBusqueda {
+  return valor === 'alfabetico' || valor === 'fecha-salida' || valor === 'relevancia'
+    ? valor
+    : 'relevancia';
+}
 
 interface Busqueda {
   query: string;
   tag: string;
   dev: string;
   devName: string;
+  orden: OrdenBusqueda;
 }
 
 interface RespuestaPagina {
@@ -36,7 +50,11 @@ export function filtrarJuegosValidos(juegos: ResumenVideojuego[]): ResumenVideoj
 }
 
 async function solicitarPagina(busqueda: Busqueda, pagina: number): Promise<RespuestaPagina> {
-  const parametros = new URLSearchParams({ page: String(pagina), size: String(PAGE_SIZE) });
+  const parametros = new URLSearchParams({
+    page: String(pagina),
+    size: String(PAGE_SIZE),
+    orden: busqueda.orden,
+  });
   if (busqueda.query.trim()) parametros.set('q', busqueda.query.trim());
   if (busqueda.tag) parametros.set('tag', busqueda.tag);
   if (busqueda.dev && !Number.isNaN(parseInt(busqueda.dev, 10))) {
@@ -87,6 +105,7 @@ export function SearchPage() {
   const tag = params.get('tag') || '';
   const dev = params.get('dev') || '';
   const devName = params.get('devName') || '';
+  const orden = normalizarOrden(params.get('orden'));
 
   const [input, setInput] = useState(tag || dev ? '' : query);
   const [juegos, setJuegos] = useState<ResumenVideojuego[]>([]);
@@ -102,11 +121,11 @@ export function SearchPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const cacheRef = useRef<ResumenVideojuego[]>([]);
   const cargandoRef = useRef(false);
-  const ultimaBusquedaRef = useRef<Busqueda>({ query, tag, dev, devName });
+  const ultimaBusquedaRef = useRef<Busqueda>({ query, tag, dev, devName, orden });
 
   useEffect(() => {
     let cancelado = false;
-    const busqueda: Busqueda = { query, tag, dev, devName };
+    const busqueda: Busqueda = { query, tag, dev, devName, orden };
     ultimaBusquedaRef.current = busqueda;
     setInput(tag || dev ? '' : query);
     // En pantallas táctiles no se abre el teclado solo al entrar: taparía
@@ -192,7 +211,22 @@ export function SearchPage() {
   }, [page, totalPages]);
 
   const buscar = (texto: string) => {
-    navigate(`/busqueda?q=${encodeURIComponent(texto.trim())}`);
+    const siguientes = new URLSearchParams();
+    if (texto.trim()) siguientes.set('q', texto.trim());
+    if (orden !== 'relevancia') siguientes.set('orden', orden);
+    const queryString = siguientes.toString();
+    navigate(queryString ? `/busqueda?${queryString}` : '/busqueda');
+  };
+
+  const cambiarOrden = (nuevoOrden: OrdenBusqueda) => {
+    const siguientes = new URLSearchParams(location.search);
+    if (nuevoOrden === 'relevancia') {
+      siguientes.delete('orden');
+    } else {
+      siguientes.set('orden', nuevoOrden);
+    }
+    const queryString = siguientes.toString();
+    navigate(queryString ? `/busqueda?${queryString}` : '/busqueda');
   };
 
   const juegosFiltrados = useMemo(() => {
@@ -287,9 +321,26 @@ export function SearchPage() {
         </div>
 
         <section className="search-results-section">
-          <h2 className="results-info" id="results-info-text" aria-live="polite">
-            {infoContent}
-          </h2>
+          <div className="results-toolbar">
+            <h2 className="results-info" id="results-info-text" aria-live="polite">
+              {infoContent}
+            </h2>
+            <div className="results-sort">
+              <label htmlFor="search-sort-select">Ordenar por</label>
+              <select
+                id="search-sort-select"
+                className="results-sort-select"
+                value={orden}
+                onChange={(event) => cambiarOrden(normalizarOrden(event.target.value))}
+              >
+                {ORDENES.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           {cargando && <LoadingSpinner variant="search" />}
 

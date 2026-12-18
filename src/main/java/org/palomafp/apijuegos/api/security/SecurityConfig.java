@@ -108,6 +108,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
                         // Rutas públicas solicitadas: GET de Videojuegos y Desarrolladoras
                         .requestMatchers(HttpMethod.GET, "/api/videojuegos", "/api/videojuegos/**").permitAll()
+                        // Metrica publica de visualizaciones: la ficha es publica y el
+                        // POST solo incrementa el contador del juego indicado.
+                        .requestMatchers(HttpMethod.POST, "/api/videojuegos/*/visualizaciones").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/desarrolladoras", "/api/desarrolladoras/**").permitAll()
                         // Ficha de un juego: necesita saber quantas listas lo incluyen
                         .requestMatchers(HttpMethod.GET, "/api/lista/juego/**").permitAll()

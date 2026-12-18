@@ -8,6 +8,9 @@ export type Estado = 'noEmpezado' | 'empezado' | 'terminado';
 
 export type Rol = 'administrador' | 'usuarioNormal';
 
+/** Órdenes disponibles en GET /api/videojuegos/pagina */
+export type OrdenBusqueda = 'relevancia' | 'alfabetico' | 'fecha-salida';
+
 /** POST /api/auth/login */
 export interface AuthRequest {
   nombre: string;
@@ -71,6 +74,8 @@ export interface Videojuego {
   notaMedia: number;
   idDesarrolladora: number;
   tags: string[];
+  fechaSalida?: string | null;
+  visualizaciones?: number;
   creadoEn?: string;
   actualizadoEn?: string;
 }
@@ -165,6 +170,7 @@ export interface VideojuegoPayload {
   notaMedia: number;
   idDesarrolladora: number;
   tags: string[];
+  fechaSalida?: string | null;
 }
 
 /** Payload de PUT /api/videojuegos/{miId} (solo administradores) */
@@ -175,6 +181,7 @@ export interface VideojuegoEdicionPayload {
   notaMedia: number;
   idDesarrolladora: number;
   tags: string[];
+  fechaSalida: string | null;
 }
 
 /** Payload de POST /api/desarrolladoras */

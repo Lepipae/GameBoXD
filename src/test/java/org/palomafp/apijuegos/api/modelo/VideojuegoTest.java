@@ -55,4 +55,33 @@ class VideojuegoTest {
         assertThrows(IllegalArgumentException.class, () -> vj.setNombre(null));
         assertThrows(IllegalArgumentException.class, () -> vj.setNombre("   "));
     }
+
+    @Test
+    void testFechaSalidaValidaYNormalizada() {
+        Videojuego vj = new Videojuego();
+        assertNull(vj.getFechaSalida());
+        vj.setFechaSalida(" 2024-03-05 ");
+        assertEquals("2024-03-05", vj.getFechaSalida());
+        vj.setFechaSalida("   ");
+        assertNull(vj.getFechaSalida());
+        vj.setFechaSalida(null);
+        assertNull(vj.getFechaSalida());
+    }
+
+    @Test
+    void testFechaSalidaInvalida() {
+        Videojuego vj = new Videojuego();
+        assertThrows(IllegalArgumentException.class, () -> vj.setFechaSalida("2024-02-30"));
+        assertThrows(IllegalArgumentException.class, () -> vj.setFechaSalida("15/03/2024"));
+    }
+
+    @Test
+    void testVisualizacionesEmpiezanEnCeroYNuncaSonNegativas() {
+        Videojuego vj = new Videojuego();
+        assertEquals(0, vj.getVisualizaciones());
+        vj.setVisualizaciones(12);
+        assertEquals(12, vj.getVisualizaciones());
+        vj.setVisualizaciones(-5);
+        assertEquals(0, vj.getVisualizaciones());
+    }
 }

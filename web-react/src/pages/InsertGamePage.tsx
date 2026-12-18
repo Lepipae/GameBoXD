@@ -31,6 +31,7 @@ export function InsertGamePage() {
   const [gameUrl, setGameUrl] = useState('');
   const [gameNota, setGameNota] = useState('');
   const [gameDev, setGameDev] = useState('');
+  const [gameFechaSalida, setGameFechaSalida] = useState('');
   const [gameTags, setGameTags] = useState('');
   const [gameImgError, setGameImgError] = useState(false);
 
@@ -132,6 +133,7 @@ export function InsertGamePage() {
       urlImagen,
       notaMedia,
       idDesarrolladora,
+      fechaSalida: gameFechaSalida || null,
       tags,
     };
 
@@ -152,6 +154,7 @@ export function InsertGamePage() {
       setGameUrl('');
       setGameNota('');
       setGameDev('');
+      setGameFechaSalida('');
       setGameTags('');
       setGameImgError(false);
     } catch (error) {
@@ -339,6 +342,15 @@ export function InsertGamePage() {
                       ))}
                     </select>
                   </div>
+                </div>
+                <div className="form-group">
+                  <label htmlFor="videojuego-fechaSalida">Fecha de salida</label>
+                  <input
+                    type="date"
+                    id="videojuego-fechaSalida"
+                    value={gameFechaSalida}
+                    onChange={(event) => setGameFechaSalida(event.target.value)}
+                  />
                 </div>
                 <div className="form-group">
                   <label htmlFor="videojuego-tags">Categorías / Tags (separados por comas)</label>

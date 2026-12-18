@@ -1,19 +1,24 @@
 package org.palomafp.apijuegos.api.services;
 
 import org.palomafp.apijuegos.api.excepciones.RecursoDuplicadoException;
+import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Videojuego;
 import org.palomafp.apijuegos.api.modelo.ValidadorUrlImagen;
 import org.palomafp.apijuegos.api.modelo.dto.PaginaVideojuegos;
 import org.palomafp.apijuegos.api.modelo.dto.ResumenVideojuego;
+import org.palomafp.apijuegos.api.modelo.enums.OrdenVideojuego;
 import org.palomafp.apijuegos.api.repositories.VideojuegoRepo;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.TextCriteria;
 import org.springframework.data.mongodb.core.query.TextQuery;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -37,6 +42,29 @@ public class VideojuegoService {
 
     /** Orden estable por id público: sin él, MongoDB puede devolver las páginas desordenadas. */
     private static final Sort ORDEN_POR_ID = Sort.by(Sort.Direction.ASC, "miId");
+
+    /** Relevancia sin texto: primero los más vistos, luego mejor nota y, para empatar, id. */
+    private static final Sort ORDEN_RELEVANCIA = Sort.by(
+            Sort.Order.desc("visualizaciones"),
+            Sort.Order.desc("notaMedia"),
+            Sort.Order.asc("miId"));
+
+    /** Alfabético A-Z con el id como desempate estable entre páginas. */
+    private static final Sort ORDEN_ALFABETICO = Sort.by(
+            Sort.Order.asc("nombre"),
+            Sort.Order.asc("miId"));
+
+    /** Fecha de salida más reciente primero; los documentos sin fecha quedan al final. */
+    private static final Sort ORDEN_FECHA_SALIDA = Sort.by(
+            Sort.Order.desc("fechaSalida"),
+            Sort.Order.asc("miId"));
+
+    /**
+     * Collation en español con fuerza secundaria: ignora mayúsculas y ordena
+     * letras con tilde como en un diccionario (antes "Zelda" iba antes que "apple").
+     */
+    private static final Collation COLLATION_ALFABETICA =
+            Collation.of("es").strength(Collation.ComparisonLevel.secondary());
 
     /** Campos que necesita una tarjeta; el resto del documento no viaja al cliente. */
     private static final String[] CAMPOS_RESUMEN = {
@@ -167,6 +195,23 @@ public class VideojuegoService {
      * @return Página de resúmenes con los totales para paginar.
      */
     public PaginaVideojuegos buscar(String texto, String tag, Integer idDesarrolladora, int page, int size) {
+        return buscar(texto, tag, idDesarrolladora, page, size, null);
+    }
+
+    /**
+     * Busca videojuegos con filtros opcionales, un orden concreto y paginación.
+     *
+     * @param texto             Texto libre a buscar en el nombre o en las etiquetas ({@code null} o vacío = sin filtro).
+     * @param tag               Etiqueta exacta (sin distinguir mayúsculas), o {@code null}.
+     * @param idDesarrolladora  Id de la desarrolladora, o {@code null}.
+     * @param page              Número de página, empezando en 0.
+     * @param size              Tamaño de página (se acota a {@link #MAX_TAMANO_PAGINA}).
+     * @param ordenTexto        Orden: relevancia, alfabetico o fecha-salida (null = relevancia).
+     * @return Página de resúmenes con los totales para paginar.
+     */
+    public PaginaVideojuegos buscar(String texto, String tag, Integer idDesarrolladora, int page,
+                                    int size, String ordenTexto) {
+        OrdenVideojuego orden = OrdenVideojuego.desde(ordenTexto);
         int pagina = Math.max(0, page);
         int tamano = size <= 0 ? TAMANO_PAGINA_POR_DEFECTO : Math.min(size, MAX_TAMANO_PAGINA);
 
@@ -194,9 +239,9 @@ public class VideojuegoService {
 
         if (hayTexto) {
             // Busqueda con el indice de texto del catalogo (nombre con peso 3,
-            // tags con peso 1): MongoDB resuelve el matching y ordena por
-            // relevancia (score). Antes se usaba $regex sobre nombre, que
-            // recorre la coleccion entera y no puntua resultados.
+            // tags con peso 1): MongoDB resuelve el matching y puntua resultados.
+            // Antes se usaba $regex sobre nombre, que recorre la coleccion entera
+            // y no puntua resultados.
             TextCriteria textoCriteria = TextCriteria.forDefaultLanguage()
                     .matching(texto.trim())
                     .caseSensitive(false)
@@ -206,8 +251,18 @@ public class VideojuegoService {
             conteo.addCriteria(criterios);
             total = mongoTemplate.count(conteo, Videojuego.class, COLECCION);
 
-            TextQuery consulta = TextQuery.queryText(textoCriteria).sortByScore();
-            consulta.addCriteria(criterios);
+            TextQuery consultaTexto = TextQuery.queryText(textoCriteria);
+            consultaTexto.addCriteria(criterios);
+            Query consulta;
+            if (orden == OrdenVideojuego.RELEVANCIA) {
+                consultaTexto.sortByScore();
+                consulta = consultaTexto;
+            } else {
+                consulta = consultaTexto.with(ordenMongo(orden));
+            }
+            if (orden == OrdenVideojuego.ALFABETICO) {
+                consulta.collation(COLLATION_ALFABETICA);
+            }
             consulta.skip((long) pagina * tamano).limit(tamano);
             consulta.fields().include(CAMPOS_RESUMEN);
 
@@ -215,9 +270,12 @@ public class VideojuegoService {
         } else {
             total = mongoTemplate.count(new Query(criterios), Videojuego.class, COLECCION);
 
-            Query consulta = new Query(criterios).with(ORDEN_POR_ID)
+            Query consulta = new Query(criterios).with(ordenMongo(orden))
                     .skip((long) pagina * tamano)
                     .limit(tamano);
+            if (orden == OrdenVideojuego.ALFABETICO) {
+                consulta.collation(COLLATION_ALFABETICA);
+            }
             consulta.fields().include(CAMPOS_RESUMEN);
 
             encontrados = mongoTemplate.find(consulta, Videojuego.class, COLECCION);
@@ -228,6 +286,45 @@ public class VideojuegoService {
                 .toList();
 
         return PaginaVideojuegos.de(contenido, pagina, tamano, total);
+    }
+
+    /**
+     * Traduce el orden pedido al sort de MongoDB.
+     *
+     * @param orden Orden validado.
+     * @return Sort listo para la consulta.
+     */
+    private static Sort ordenMongo(OrdenVideojuego orden) {
+        return switch (orden) {
+            case ALFABETICO -> ORDEN_ALFABETICO;
+            case FECHA_SALIDA -> ORDEN_FECHA_SALIDA;
+            case RELEVANCIA -> ORDEN_RELEVANCIA;
+        };
+    }
+
+    /**
+     * Incrementa de forma atómica el contador de visualizaciones de un juego.
+     *
+     * <p>Usa {@code $inc} para no perder incrementos concurrentes y devuelve el
+     * total ya actualizado en la misma operación con {@code findAndModify}.</p>
+     *
+     * @param miId Id interno del videojuego.
+     * @return Visualizaciones totales tras el incremento.
+     * @throws RecursoNoEncontradoException Si el videojuego no existe.
+     */
+    public long registrarVisualizacion(long miId) {
+        Query consulta = Query.query(Criteria.where("miId").is(miId));
+        Update incremento = new Update().inc("visualizaciones", 1);
+        Videojuego actualizado = mongoTemplate.findAndModify(
+                consulta,
+                incremento,
+                FindAndModifyOptions.options().returnNew(true),
+                Videojuego.class,
+                COLECCION);
+        if (actualizado == null) {
+            throw new RecursoNoEncontradoException("No existe ningun videojuego con el id " + miId);
+        }
+        return actualizado.getVisualizaciones();
     }
 
     /**
@@ -349,6 +446,10 @@ public class VideojuegoService {
         if (videojuego.getId() == null) {
             Videojuego ultimo = videojuegoRepo.encontrarUltimoId();
             videojuego.setMiId(ultimo != null ? ultimo.getMiId() + 1 : 1);
+            // Un juego nuevo empieza sin visualizaciones; el campo es READ_ONLY
+            // en la serializacion, pero se fuerza tambien aqui por si el objeto
+            // llega desde otro servicio interno.
+            videojuego.setVisualizaciones(0);
         }
 
         // Igual que en UsuarioService: al actualizar, el registro con el mismo

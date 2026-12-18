@@ -135,6 +135,26 @@
     background: linear-gradient(to right, #FF4B00 50%, #334155 50%);
 }
 
+.game-meta-extra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    color: var(--text-dim);
+    font-size: 13px;
+}
+
+.game-meta-extra strong {
+    color: #F8FAFC;
+    font-weight: 700;
+}
+
+#game-views-count strong {
+    color: var(--accent);
+}
+
 .add-to-list-btn {
     width: 100%;
     background-color: var(--accent);
@@ -438,6 +458,11 @@
     .star {
         width: 22px;
         height: 22px;
+    }
+
+    .game-meta-extra {
+        gap: 6px 16px;
+        font-size: 12px;
     }
 
     .dev-info {

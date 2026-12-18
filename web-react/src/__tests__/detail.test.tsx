@@ -13,7 +13,11 @@ const JUEGO = {
   notaMedia: 8.0,
   tags: ['simulación'],
   idDesarrolladora: 25,
+  fechaSalida: '2020-03-20',
+  visualizaciones: 10,
 };
+
+const VISUALIZACIONES_URL = `${API_BASE_URL}/videojuegos/42/visualizaciones`;
 
 const RESENYAS = [
   { miId: 1, idUsuario: 10, resenya: 'Un clásico', nota: 8.0, horasJugadas: 10, estado: 'terminado', idVideojuego: 42 },
@@ -31,8 +35,8 @@ describe('GameDetailPage — ficha única (sin N+1)', () => {
     sessionStorage.clear();
   });
 
-  it('hace UNA petición a /ficha/{id} y pinta juego, estudio y autores de la ficha', async () => {
-    const fetchMock = vi.fn(async (url: string | URL) => {
+  it('hace UNA petición a /ficha/{id}, pinta juego, estudio, autores y registra la visualización', async () => {
+    const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
       if (u === `${API_BASE_URL}/ficha/42`) {
         return jsonResponse({
@@ -44,6 +48,9 @@ describe('GameDetailPage — ficha única (sin N+1)', () => {
             { miId: 20, nombre: 'Luis Ruiz', urlImagen: null },
           ],
         });
+      }
+      if (u === VISUALIZACIONES_URL && init?.method === 'POST') {
+        return jsonResponse({ visualizaciones: 11 });
       }
       throw new Error(`URL no esperada: ${u}`);
     });
@@ -61,12 +68,20 @@ describe('GameDetailPage — ficha única (sin N+1)', () => {
     expect(document.getElementById('dev-name')?.textContent).toBe('Maxis');
     expect(document.getElementById('game-desc')?.textContent).toBe('Simulación de evolución');
     expect(document.getElementById('game-tags')?.textContent).toContain('simulación');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('game-release-date')?.textContent).toContain('20/03/2020');
+    await waitFor(() => {
+      expect(document.getElementById('game-views-count')?.textContent).toContain('11');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0][0])).toBe(`${API_BASE_URL}/ficha/42`);
+    const llamadaVisualizacion = fetchMock.mock.calls.find(
+      ([url, init]) => String(url) === VISUALIZACIONES_URL && init?.method === 'POST',
+    );
+    expect(llamadaVisualizacion).toBeTruthy();
   });
 
   it('si la ficha no trae autores, cae a UNA petición de lote /usuarios/lote', async () => {
-    const fetchMock = vi.fn(async (url: string | URL) => {
+    const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
       if (u === `${API_BASE_URL}/ficha/42`) {
         return jsonResponse({
@@ -81,6 +96,9 @@ describe('GameDetailPage — ficha única (sin N+1)', () => {
           { miId: 20, nombre: 'Luis Ruiz', urlImagen: null },
         ]);
       }
+      if (u === VISUALIZACIONES_URL && init?.method === 'POST') {
+        return jsonResponse({ visualizaciones: 11 });
+      }
       throw new Error(`URL no esperada: ${u}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -90,11 +108,16 @@ describe('GameDetailPage — ficha única (sin N+1)', () => {
     await waitFor(() => {
       expect(document.getElementById('review-username-1')?.textContent).toBe('Ana Martínez');
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/usuarios/lote?ids=');
-    const ids = new URL(String(fetchMock.mock.calls[1][0])).searchParams.get('ids')?.split(',').sort();
+    const llamadaLote = fetchMock.mock.calls.find(([url]) =>
+      String(url).startsWith(`${API_BASE_URL}/usuarios/lote?ids=`),
+    );
+    expect(llamadaLote).toBeTruthy();
+    const ids = new URL(String(llamadaLote![0])).searchParams.get('ids')?.split(',').sort();
     expect(ids).toEqual(['10', '20']);
     expect(fetchMock.mock.calls.some(([url]) => /\/usuarios\/\d+$/.test(String(url)))).toBe(false);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url) === `${API_BASE_URL}/ficha/42`),
+    ).toHaveLength(1);
   });
 
   it('muestra "Aún no hay reseñas" cuando no hay reseñas con texto', async () => {
@@ -190,9 +213,12 @@ describe('GameDetailPage — sesión sin decodificar el JWT', () => {
   it('con token pero sin perfil en caché oculta el botón sin consultar la API', async () => {
     sessionStorage.setItem('jwt_token', FAKE_TOKEN);
 
-    const fetchMock = vi.fn(async (url: string | URL) => {
+    const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
       if (u === `${API_BASE_URL}/ficha/juego-1`) return jsonResponse(fichaMinima());
+      if (u === `${API_BASE_URL}/videojuegos/juego-1/visualizaciones` && init?.method === 'POST') {
+        return jsonResponse({ visualizaciones: 1 });
+      }
       throw new Error(`URL no esperada: ${u}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -204,7 +230,12 @@ describe('GameDetailPage — sesión sin decodificar el JWT', () => {
         'none',
       );
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url) === `${API_BASE_URL}/ficha/juego-1`),
+    ).toHaveLength(1);
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes('/usuarios/nombre/')),
+    ).toBe(false);
     expect(atobSpy).not.toHaveBeenCalled();
   });
 
@@ -234,6 +265,9 @@ describe('GameDetailPage — sesión sin decodificar el JWT', () => {
       if (u === `${API_BASE_URL}/lista` && init?.method === 'POST') {
         return jsonResponse({ miId: 1, estado: 'noEmpezado', idVideojuego: 42, idUsuario: 42 });
       }
+      if (u === VISUALIZACIONES_URL && init?.method === 'POST') {
+        return jsonResponse({ visualizaciones: 11 });
+      }
       throw new Error(`URL no esperada: ${u}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -250,7 +284,9 @@ describe('GameDetailPage — sesión sin decodificar el JWT', () => {
     await waitFor(() => {
       expect(document.getElementById('add-to-list-btn')?.textContent).toBe('✓ En tu lista');
     });
-    const llamadaPost = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+    const llamadaPost = fetchMock.mock.calls.find(
+      ([url, init]) => String(url) === `${API_BASE_URL}/lista` && init?.method === 'POST',
+    );
     expect(llamadaPost).toBeTruthy();
     expect(String(llamadaPost![0])).toBe(`${API_BASE_URL}/lista`);
     const cuerpo = JSON.parse(String(llamadaPost![1]?.body));

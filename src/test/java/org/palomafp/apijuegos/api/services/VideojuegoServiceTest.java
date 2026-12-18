@@ -6,15 +6,18 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
+import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Videojuego;
 import org.palomafp.apijuegos.api.modelo.dto.PaginaVideojuegos;
 import org.palomafp.apijuegos.api.modelo.dto.ResumenVideojuego;
 import org.palomafp.apijuegos.api.repositories.VideojuegoRepo;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.bson.Document;
 
 import java.util.Arrays;
@@ -249,6 +252,106 @@ class VideojuegoServiceTest {
 
         String sort = consulta.getSortObject().toJson();
         assertTrue(sort.contains("textScore"), "Debe ordenar por relevancia: " + sort);
+    }
+
+    @Test
+    void buscarSinTextoUsaRelevanciaPorVisualizaciones() {
+        when(mongoTemplate.count(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(0L);
+        when(mongoTemplate.find(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(List.of());
+
+        videojuegoService.buscar(null, null, null, 0, 24, null);
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Videojuego.class), eq("Videojuegos"));
+        Document sort = captor.getValue().getSortObject();
+        assertEquals(List.of("visualizaciones", "notaMedia", "miId"), new java.util.ArrayList<>(sort.keySet()));
+        assertEquals(-1, sort.get("visualizaciones"));
+        assertEquals(-1, sort.get("notaMedia"));
+        assertEquals(1, sort.get("miId"));
+    }
+
+    @Test
+    void buscarAlfabeticoOrdenaPorNombreConCollationEnEspanol() {
+        when(mongoTemplate.count(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(0L);
+        when(mongoTemplate.find(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(List.of());
+
+        videojuegoService.buscar(null, null, null, 0, 24, "alfabetico");
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Videojuego.class), eq("Videojuegos"));
+        Document sort = captor.getValue().getSortObject();
+        assertEquals(1, sort.get("nombre"));
+        assertEquals(1, sort.get("miId"));
+        assertNotNull(captor.getValue().getCollation());
+    }
+
+    @Test
+    void buscarPorFechaSalidaOrdenaDeMasRecienteAMasAntigua() {
+        when(mongoTemplate.count(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(0L);
+        when(mongoTemplate.find(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(List.of());
+
+        videojuegoService.buscar(null, null, null, 0, 24, "fecha-salida");
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Videojuego.class), eq("Videojuegos"));
+        Document sort = captor.getValue().getSortObject();
+        assertEquals(-1, sort.get("fechaSalida"));
+        assertEquals(1, sort.get("miId"));
+    }
+
+    @Test
+    void buscarPorTextoConOrdenAlfabeticoNoOrdenaPorScore() {
+        when(mongoTemplate.count(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(0L);
+        when(mongoTemplate.find(any(Query.class), eq(Videojuego.class), eq("Videojuegos"))).thenReturn(List.of());
+
+        videojuegoService.buscar("hades", null, null, 0, 24, "alfabetico");
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Videojuego.class), eq("Videojuegos"));
+        Query consulta = captor.getValue();
+        assertTrue(consulta.getQueryObject().toJson().contains("$text"));
+        Document sort = consulta.getSortObject();
+        assertEquals(1, sort.get("nombre"));
+        assertFalse(sort.containsKey("score"));
+        assertNotNull(consulta.getCollation());
+    }
+
+    @Test
+    void buscarConOrdenInvalidoLanzaErrorSinConsultarMongo() {
+        assertThrows(IllegalArgumentException.class,
+                () -> videojuegoService.buscar(null, null, null, 0, 24, "antiguedad"));
+        verifyNoInteractions(mongoTemplate);
+    }
+
+    @Test
+    void registrarVisualizacionIncrementaDeFormaAtomicaYDevuelveElTotal() {
+        Videojuego actualizado = new Videojuego();
+        actualizado.setVisualizaciones(5L);
+
+        when(mongoTemplate.findAndModify(any(Query.class), any(Update.class),
+                any(FindAndModifyOptions.class), eq(Videojuego.class), eq("Videojuegos")))
+                .thenReturn(actualizado);
+
+        long total = videojuegoService.registrarVisualizacion(4L);
+
+        assertEquals(5L, total);
+        ArgumentCaptor<Query> captorQuery = ArgumentCaptor.forClass(Query.class);
+        ArgumentCaptor<Update> captorUpdate = ArgumentCaptor.forClass(Update.class);
+        verify(mongoTemplate).findAndModify(captorQuery.capture(), captorUpdate.capture(),
+                any(FindAndModifyOptions.class), eq(Videojuego.class), eq("Videojuegos"));
+        assertEquals(4, ((Number) captorQuery.getValue().getQueryObject().get("miId")).intValue());
+        Document incremento = (Document) captorUpdate.getValue().getUpdateObject().get("$inc");
+        assertEquals(1, incremento.get("visualizaciones"));
+    }
+
+    @Test
+    void registrarVisualizacionInexistenteLanzaNoEncontrado() {
+        when(mongoTemplate.findAndModify(any(Query.class), any(Update.class),
+                any(FindAndModifyOptions.class), eq(Videojuego.class), eq("Videojuegos")))
+                .thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> videojuegoService.registrarVisualizacion(99L));
     }
 
     @Test

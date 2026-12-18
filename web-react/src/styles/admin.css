@@ -286,6 +286,12 @@
     font-size: 15px;
 }
 
+.admin-preview-date {
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 700;
+}
+
 .admin-preview-tags {
     display: flex;
     flex-wrap: wrap;

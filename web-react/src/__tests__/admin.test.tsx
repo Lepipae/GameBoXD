@@ -202,6 +202,10 @@ describe('Rol de administrador — visibilidad y acceso', () => {
     fireEvent.change(document.getElementById('admin-game-tags')!, {
       target: { value: 'simulación, estrategia, simulación' },
     });
+    fireEvent.change(document.getElementById('admin-game-fechaSalida')!, {
+      target: { value: '2020-03-20' },
+    });
+    expect(document.querySelector('.admin-preview-date')?.textContent).toContain('20/03/2020');
     fireEvent.submit(document.getElementById('admin-edit-game-form')!);
 
     await waitFor(() => {
@@ -218,6 +222,7 @@ describe('Rol de administrador — visibilidad y acceso', () => {
       urlImagen: 'https://cdn.example/spore.png',
       notaMedia: 9.2,
       idDesarrolladora: 25,
+      fechaSalida: '2020-03-20',
       tags: ['simulación', 'estrategia'],
     });
 

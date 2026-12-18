@@ -203,6 +203,15 @@ class AutorizacionIntegrationTest {
     }
 
     @Test
+    @DisplayName("Anonimo puede incrementar las visualizaciones (la metrica es publica)")
+    void anonimoRegistraVisualizacion() throws Exception {
+        // El id es tan alto que no existe: el controlador responde 404 tras pasar
+        // la seguridad (si el endpoint exigiera token responderia 401).
+        mockMvc.perform(post("/api/videojuegos/987654321/visualizaciones"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     @DisplayName("Anonimo NO puede modificar la ficha de un juego")
     void anonimoNoEditaVideojuego() throws Exception {
         mockMvc.perform(put("/api/videojuegos/1")

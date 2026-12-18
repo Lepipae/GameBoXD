@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
@@ -34,6 +36,13 @@ public class Videojuego {
     private int idDesarrolladora;
     @TextIndexed(weight = 1)
     private List<String> tags;
+
+    /** Fecha de salida en formato ISO AAAA-MM-DD; null si no se conoce. */
+    private String fechaSalida;
+
+    /** Contador de visualizaciones de la ficha; solo lo modifican los endpoints de la API. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private long visualizaciones;
 
     /** Fecha de creacion (auditoria de Spring Data MongoDB). */
     @CreatedDate
@@ -202,6 +211,55 @@ public class Videojuego {
      */
     public void setTags(List<String> tags) {
         this.tags = tags;
+    }
+
+    /**
+     * Obtiene la fecha de salida del videojuego.
+     *
+     * @return Fecha ISO AAAA-MM-DD, o null si no se conoce.
+     */
+    public String getFechaSalida() {
+        return fechaSalida;
+    }
+
+    /**
+     * Establece la fecha de salida del videojuego.
+     *
+     * <p>Se guarda siempre como texto ISO AAAA-MM-DD para que el orden
+     * lexicográfico coincida con el cronológico y para evitar problemas de
+     * zona horaria. Un valor vacío se guarda como {@code null}.</p>
+     *
+     * @param fechaSalida Fecha en formato AAAA-MM-DD, o null/vacío.
+     * @throws IllegalArgumentException Si el formato no es una fecha ISO válida.
+     */
+    public void setFechaSalida(String fechaSalida) {
+        if (fechaSalida == null || fechaSalida.isBlank()) {
+            this.fechaSalida = null;
+            return;
+        }
+        try {
+            this.fechaSalida = LocalDate.parse(fechaSalida.trim()).toString();
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("La fecha de salida debe tener el formato AAAA-MM-DD");
+        }
+    }
+
+    /**
+     * Obtiene las visualizaciones acumuladas de la ficha.
+     *
+     * @return Número de visualizaciones (nunca negativo).
+     */
+    public long getVisualizaciones() {
+        return visualizaciones;
+    }
+
+    /**
+     * Establece las visualizaciones acumuladas.
+     *
+     * @param visualizaciones Número de visualizaciones.
+     */
+    public void setVisualizaciones(long visualizaciones) {
+        this.visualizaciones = Math.max(0, visualizaciones);
     }
 
     /**

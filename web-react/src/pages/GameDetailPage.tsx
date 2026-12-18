@@ -8,6 +8,8 @@ import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../services/api';
 import { cargarUsuariosEnLote } from '../services/ficha';
 import { saveReturnUrl } from '../services/redirect';
+import { registrarVisualizacion } from '../services/visualizaciones';
+import { formatearFecha } from '../utils/fecha';
 import type { EntradaLista, FichaJuego } from '../types/api';
 import '../styles/detalle.css';
 
@@ -27,7 +29,9 @@ export function GameDetailPage() {
   const [nombresAutores, setNombresAutores] = useState<Record<number, string>>({});
   const [estadoBoton, setEstadoBoton] = useState<EstadoBoton>('oculto');
   const [idUsuarioLista, setIdUsuarioLista] = useState<number | null>(null);
+  const [visualizaciones, setVisualizaciones] = useState<number | null>(null);
   const cacheAutoresRef = useRef<Map<number, string>>(new Map());
+  const vistasSolicitadasRef = useRef<Map<string, Promise<number | null>>>(new Map());
 
   // Ficha completa en UNA petición: juego + desarrolladora + reseñas + autores.
   useEffect(() => {
@@ -41,6 +45,7 @@ export function GameDetailPage() {
     setCargando(true);
     setErrorMsg(null);
     setFicha(null);
+    setVisualizaciones(null);
     cacheAutoresRef.current = new Map();
     setNombresAutores({});
 
@@ -67,6 +72,11 @@ export function GameDetailPage() {
           mapaInicial[key] = nombre;
         });
         setNombresAutores(mapaInicial);
+        setVisualizaciones(
+          typeof data.juego.visualizaciones === 'number' && Number.isFinite(data.juego.visualizaciones)
+            ? data.juego.visualizaciones
+            : 0,
+        );
         setFicha(data);
         setCargando(false);
 
@@ -98,6 +108,26 @@ export function GameDetailPage() {
       cancelado = true;
     };
   }, [id]);
+
+  // Registra una visualización una sola vez por visita. Guardar la promesa
+  // evita duplicar el POST con el doble montaje de StrictMode en desarrollo.
+  useEffect(() => {
+    if (!id || !ficha) return;
+    let activo = true;
+    let solicitud = vistasSolicitadasRef.current.get(id);
+    if (!solicitud) {
+      solicitud = registrarVisualizacion(id);
+      vistasSolicitadasRef.current.set(id, solicitud);
+    }
+    void solicitud.then((total) => {
+      if (activo && total != null) {
+        setVisualizaciones(total);
+      }
+    });
+    return () => {
+      activo = false;
+    };
+  }, [id, ficha]);
 
   // Sesión y botón "Añadir a mi lista" — sin descodificar nunca el JWT.
   useEffect(() => {
@@ -218,6 +248,11 @@ export function GameDetailPage() {
   const notaMedia = Number(juego?.notaMedia);
   const notaSegura = Number.isFinite(notaMedia) ? notaMedia : 0;
   const starsOutOf5 = notaSegura / 2;
+  const vistasMostradas =
+    visualizaciones ??
+    (typeof juego?.visualizaciones === 'number' && Number.isFinite(juego.visualizaciones)
+      ? juego.visualizaciones
+      : 0);
 
   return (
     <>
@@ -311,6 +346,16 @@ export function GameDetailPage() {
                     return <div key={i} className={clase}></div>;
                   })}
                 </div>
+              </div>
+              <div className="game-meta-extra">
+                {juego.fechaSalida && (
+                  <span id="game-release-date">
+                    Fecha de salida: <strong>{formatearFecha(juego.fechaSalida)}</strong>
+                  </span>
+                )}
+                <span id="game-views-count">
+                  Visualizaciones: <strong>{vistasMostradas.toLocaleString('es-ES')}</strong>
+                </span>
               </div>
             </div>
 

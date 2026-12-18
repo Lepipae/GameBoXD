@@ -3,6 +3,7 @@ package org.palomafp.apijuegos.api.controladores;
 import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Videojuego;
 import org.palomafp.apijuegos.api.modelo.dto.PaginaVideojuegos;
+import org.palomafp.apijuegos.api.modelo.dto.RespuestaVisualizaciones;
 import org.palomafp.apijuegos.api.modelo.dto.ResumenVideojuego;
 import org.palomafp.apijuegos.api.services.VideojuegoService;
 import org.springframework.http.CacheControl;
@@ -68,6 +69,7 @@ public class VideojuegoController {
      * @param dev   Id de desarrolladora.
      * @param page  Página, empezando en 0.
      * @param size  Juegos por página.
+     * @param orden Orden: relevancia (por defecto), alfabetico o fecha-salida.
      * @return Página de resúmenes más la cabecera {@code X-Total-Count}.
      */
     @GetMapping("/pagina")
@@ -76,9 +78,10 @@ public class VideojuegoController {
             @RequestParam(name = "tag", required = false) String tag,
             @RequestParam(name = "dev", required = false) Integer dev,
             @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "24") int size) {
+            @RequestParam(name = "size", defaultValue = "24") int size,
+            @RequestParam(name = "orden", defaultValue = "relevancia") String orden) {
 
-        PaginaVideojuegos pagina = videojuegoService.buscar(q, tag, dev, page, size);
+        PaginaVideojuegos pagina = videojuegoService.buscar(q, tag, dev, page, size, orden);
 
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofMinutes(1)).cachePublic())
@@ -221,6 +224,25 @@ public class VideojuegoController {
     }
 
     /**
+     * Registra una visualización de la ficha y devuelve el total actualizado.
+     *
+     * <p>Es público (como la ficha) y atómico en MongoDB con {@code $inc}; el
+     * frontend lo llama al abrir el detalle. Se separa de {@code GET /ficha} para
+     * que la caché HTTP de la ficha no impida contar visitas y para no duplicar
+     * el incremento cuando las lecturas compiten entre las dos URLs de la API.</p>
+     *
+     * @param miId Id interno del videojuego.
+     * @return Total de visualizaciones tras el incremento.
+     */
+    @PostMapping("/{miId}/visualizaciones")
+    public ResponseEntity<RespuestaVisualizaciones> registrarVisualizacion(@PathVariable long miId) {
+        long total = videojuegoService.registrarVisualizacion(miId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new RespuestaVisualizaciones(total));
+    }
+
+    /**
      * Metodo para guardar un videojuego en la base de datos
      * @param videojuego    Objeto videojuego a guardar
      * @return              Objeto guardado
@@ -263,6 +285,9 @@ public class VideojuegoController {
         existente.setUrlImagen(cambios.getUrlImagen());
         existente.setNotaMedia(nota);
         existente.setIdDesarrolladora(cambios.getIdDesarrolladora());
+        existente.setFechaSalida(cambios.getFechaSalida());
+        // visualizaciones no se copia: es una metrica que solo sube con el
+        // endpoint de visualizaciones y no debe poder alterarse al editar la ficha.
         List<String> tags = cambios.getTags() == null ? List.of() : cambios.getTags().stream()
                 .filter(Objects::nonNull)
                 .map(String::trim)

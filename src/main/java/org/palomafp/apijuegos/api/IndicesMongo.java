@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.index.TextIndexDefinition;
 import org.springframework.stereotype.Component;
 
 import static org.springframework.data.domain.Sort.Direction.ASC;
+import static org.springframework.data.domain.Sort.Direction.DESC;
 
 /**
  * Crea al arrancar los índices de MongoDB que la API necesita.
@@ -78,6 +79,18 @@ public class IndicesMongo implements ApplicationRunner {
         // Filtro por etiqueta y por desarrolladora (busqueda.html).
         creados += crear(COLECCION_VIDEOJUEGOS, "tags_1", indice(ASC, "tags"));
         creados += crear(COLECCION_VIDEOJUEGOS, "idDesarrolladora_1", indice(ASC, "idDesarrolladora"));
+        // Ordenes del listado paginado: fecha de salida y relevancia sin texto.
+        Index indiceFechaSalida = new Index()
+                .on("fechaSalida", DESC)
+                .on("miId", ASC);
+        creados += crear(COLECCION_VIDEOJUEGOS,
+                "fechaSalida_-1_miId_1", indiceFechaSalida);
+        Index indiceRelevancia = new Index()
+                .on("visualizaciones", DESC)
+                .on("notaMedia", DESC)
+                .on("miId", ASC);
+        creados += crear(COLECCION_VIDEOJUEGOS,
+                "visualizaciones_-1_notaMedia_-1_miId_1", indiceRelevancia);
         // Búsqueda libre por título/tags: índice de texto con el título
         // ponderado por encima de las etiquetas, para resolver las consultas
         // con $text y ordenar por relevancia sin $regex.

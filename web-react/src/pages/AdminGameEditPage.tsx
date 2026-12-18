@@ -6,6 +6,7 @@ import { GameImage } from '../components/GameImage';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
+import { formatearFecha } from '../utils/fecha';
 import type { ResumenDesarrolladora, Videojuego } from '../types/api';
 import '../styles/insertar.css';
 import '../styles/admin.css';
@@ -32,6 +33,7 @@ export function AdminGameEditPage() {
   const [urlImagen, setUrlImagen] = useState('');
   const [notaMedia, setNotaMedia] = useState('0');
   const [idDesarrolladora, setIdDesarrolladora] = useState('');
+  const [fechaSalida, setFechaSalida] = useState('');
   const [tags, setTags] = useState('');
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export function AdminGameEditPage() {
         setUrlImagen(datos.urlImagen ?? '');
         setNotaMedia(String(datos.notaMedia ?? 0));
         setIdDesarrolladora(String(datos.idDesarrolladora ?? ''));
+        setFechaSalida(datos.fechaSalida ?? '');
         setTags((datos.tags ?? []).join(', '));
         setCargando(false);
       } catch (error) {
@@ -105,6 +108,7 @@ export function AdminGameEditPage() {
   );
 
   const notaPreview = parseFloat(notaMedia.replace(',', '.'));
+  const fechaPreview = fechaSalida.trim();
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -118,6 +122,7 @@ export function AdminGameEditPage() {
     const nombreLimpio = nombre.trim();
     const descripcionLimpia = descripcion.trim();
     const urlLimpia = urlImagen.trim();
+    const fechaLimpia = fechaSalida.trim();
     const nota = parseFloat(String(notaMedia).replace(',', '.'));
     const idDev = parseInt(idDesarrolladora, 10);
 
@@ -137,6 +142,10 @@ export function AdminGameEditPage() {
       setErrorForm('La URL de la portada debe empezar por http:// o https://.');
       return;
     }
+    if (fechaLimpia && !/^\d{4}-\d{2}-\d{2}$/.test(fechaLimpia)) {
+      setErrorForm('La fecha de salida debe tener el formato AAAA-MM-DD.');
+      return;
+    }
 
     setGuardando(true);
     try {
@@ -150,6 +159,7 @@ export function AdminGameEditPage() {
           urlImagen: urlLimpia || null,
           notaMedia: nota,
           idDesarrolladora: idDev,
+          fechaSalida: fechaLimpia || null,
           tags: previewTags,
         }),
       });
@@ -168,6 +178,7 @@ export function AdminGameEditPage() {
       setUrlImagen(actualizado.urlImagen ?? '');
       setNotaMedia(String(actualizado.notaMedia ?? nota));
       setIdDesarrolladora(String(actualizado.idDesarrolladora ?? idDev));
+      setFechaSalida(actualizado.fechaSalida ?? '');
       setTags((actualizado.tags ?? previewTags).join(', '));
       showToast('Ficha del juego actualizada correctamente.', 'success');
     } catch (error) {
@@ -299,6 +310,16 @@ export function AdminGameEditPage() {
                   </div>
 
                   <div className="form-group">
+                    <label htmlFor="admin-game-fechaSalida">Fecha de salida</label>
+                    <input
+                      id="admin-game-fechaSalida"
+                      type="date"
+                      value={fechaSalida}
+                      onChange={(event) => setFechaSalida(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
                     <label htmlFor="admin-game-tags">
                       Categorías / Tags (separados por comas)
                     </label>
@@ -352,6 +373,9 @@ export function AdminGameEditPage() {
                   </span>
                   <span>{desarrolladoraNombre}</span>
                 </div>
+                {fechaPreview && (
+                  <p className="admin-preview-date">Fecha de salida: {formatearFecha(fechaPreview)}</p>
+                )}
                 {previewTags.length > 0 && (
                   <div className="admin-preview-tags">
                     {previewTags.map((tag) => (
