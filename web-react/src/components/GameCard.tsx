@@ -28,7 +28,9 @@ export const GameCard = memo(function GameCard({ juego }: GameCardProps) {
           fetchPriority="low"
         />
       </div>
-      <div className="game-card-title">{juego.nombre}</div>
+      <div className="game-card-title">
+        <span>{juego.nombre}</span>
+      </div>
     </Link>
   );
 });

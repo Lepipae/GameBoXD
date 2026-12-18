@@ -403,7 +403,9 @@ export function crearTarjetaJuego(juego) {
     // Título del juego
     const titulo = document.createElement('div');
     titulo.className = 'game-card-title';
-    titulo.textContent = juego.nombre;
+    const tituloTexto = document.createElement('span');
+    tituloTexto.textContent = juego.nombre;
+    titulo.appendChild(tituloTexto);
 
     enlace.appendChild(imgContainer);
     enlace.appendChild(titulo);

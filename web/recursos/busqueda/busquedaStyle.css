@@ -83,16 +83,21 @@
     margin-top: auto; /* Empuja el título hacia abajo si el contenedor crece */
     padding: 4px 0;
     width: 100%;
-    word-wrap: break-word;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-height: 42px; /* Espacio para hasta 2 líneas de texto y mantener altura uniforme */
+    min-height: calc(3 * 1.4em + 8px); /* Reserva hasta 3 líneas para mantener altura uniforme */
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+.game-search-card .game-card-title > span {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: break-word;
+    width: 100%;
 }
 
 /* Efectos hover */
@@ -224,6 +229,5 @@
     
     .game-search-card .game-card-title {
         font-size: 13px;
-        min-height: 36px;
     }
 }
