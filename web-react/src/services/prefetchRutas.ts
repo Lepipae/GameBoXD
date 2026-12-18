@@ -11,7 +11,9 @@ export type RutaApp =
   | 'miLista'
   | 'insertar'
   | 'admin'
-  | 'adminJuego';
+  | 'adminJuego'
+  | 'perfil'
+  | 'cuenta';
 
 type ModuloRuta = { default: ComponentType };
 
@@ -29,6 +31,12 @@ const cargadores: Record<RutaApp, () => Promise<ModuloRuta>> = {
   adminJuego: () =>
     import('../pages/AdminGameEditPage').then((modulo) => ({
       default: modulo.AdminGameEditPage,
+    })),
+  perfil: () =>
+    import('../pages/UserProfilePage').then((modulo) => ({ default: modulo.UserProfilePage })),
+  cuenta: () =>
+    import('../pages/AccountSettingsPage').then((modulo) => ({
+      default: modulo.AccountSettingsPage,
     })),
 };
 

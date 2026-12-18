@@ -1,0 +1,295 @@
+@layer perfil {
+/* Perfil público y ajustes de cuenta. Reutiliza tarjetas y cabeceras de
+   lista.css/login.css y añade solo lo propio. */
+
+.perfil-view,
+.cuenta-view {
+    max-width: 1180px;
+    margin: 0 auto;
+}
+
+.profile-eyebrow {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    margin-bottom: 6px;
+}
+
+.perfil-nombre {
+    color: #FFFFFF;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.15;
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+}
+
+.perfil-header .profile-info p:last-child {
+    color: var(--text-dim);
+    font-size: 14px;
+}
+
+.perfil-acciones {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.perfil-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 36px;
+}
+
+.perfil-stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.perfil-stat__label {
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.10em;
+}
+
+.perfil-stat__value {
+    color: var(--accent);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.perfil-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.perfil-section-header .section-title {
+    margin: 0;
+}
+
+.perfil-card-cover {
+    display: block;
+    flex-shrink: 0;
+}
+
+.perfil-game-link {
+    color: inherit;
+    transition: color 0.2s ease;
+}
+
+.perfil-game-link:hover {
+    color: var(--accent);
+}
+
+/* ---------- Ajustes de cuenta ---------- */
+
+.cuenta-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+}
+
+.cuenta-title {
+    margin: 0 0 8px;
+}
+
+.cuenta-subtitle {
+    color: var(--text-dim);
+    font-size: 14px;
+}
+
+.cuenta-header-links {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.account-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    border-radius: var(--radius-lg);
+    padding: 26px 30px;
+    margin-bottom: 24px;
+}
+
+.account-card h2 {
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 20px;
+}
+
+.account-form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.account-form .input-group {
+    margin-bottom: 18px;
+}
+
+.account-form .input-group input {
+    width: 100%;
+}
+
+.account-form .input-group input:focus {
+    border-color: var(--accent);
+    background-color: #1C1D20;
+    outline: none;
+}
+
+.avatar-editor {
+    display: flex;
+    align-items: flex-start;
+    gap: 22px;
+    margin-bottom: 4px;
+}
+
+.avatar-editor-field {
+    flex: 1;
+    min-width: 0;
+}
+
+.avatar-clear-button {
+    margin-top: -10px;
+    margin-bottom: 12px;
+}
+
+.field-hint {
+    color: var(--text-dim);
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 20px;
+}
+
+.account-feedback {
+    text-align: left;
+    margin: 0 0 10px;
+    min-height: 20px;
+}
+
+.account-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.account-actions .auth-button {
+    width: auto;
+    min-width: 200px;
+    margin-top: 0;
+}
+
+.danger-zone {
+    border-top-color: #FF5A5F;
+}
+
+.danger-zone h2 {
+    color: #FF5A5F;
+}
+
+.danger-zone p {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 18px;
+    max-width: 640px;
+}
+
+@media (max-width: 768px) {
+    .cuenta-header {
+        align-items: flex-start;
+    }
+
+    .perfil-acciones {
+        justify-content: flex-start;
+    }
+
+    .account-card {
+        padding: 20px;
+    }
+
+    .avatar-editor {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .avatar-editor-field {
+        width: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .perfil-nombre {
+        font-size: 21px;
+    }
+
+    .perfil-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 26px;
+    }
+
+    .perfil-stat {
+        padding: 12px;
+    }
+
+    .perfil-stat__value {
+        font-size: 19px;
+    }
+
+    .cuenta-view {
+        padding: 16px 16px 48px;
+    }
+
+    .cuenta-header {
+        margin-bottom: 20px;
+    }
+
+    .cuenta-header-links {
+        width: 100%;
+    }
+
+    .cuenta-header-links .profile-action-link {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 10px 12px;
+    }
+
+    .account-card {
+        padding: 16px;
+        margin-bottom: 18px;
+    }
+
+    .account-actions .auth-button {
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+    }
+}
+}

@@ -2,7 +2,7 @@
 
 /* Orden fijo de capas: aunque el CSS de cada ruta se cargue de forma diferida
    y en cualquier orden, la cascada equivale a la del orden original. */
-@layer shared, busqueda, detalle, lista, insertar, login, spa, spa-busqueda, spa-detalle, spa-lista, spa-insertar, admin;
+@layer shared, busqueda, detalle, lista, insertar, login, perfil, spa, spa-busqueda, spa-detalle, spa-lista, spa-insertar, admin;
 
 /* ==========================================================================
    GameBoXD — tokens de diseño (extraídos de web/recursos/style.css y CSS de

@@ -6,8 +6,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.palomafp.apijuegos.api.modelo.EntradaLista;
 import org.palomafp.apijuegos.api.modelo.Usuario;
+import org.palomafp.apijuegos.api.modelo.dto.ListaCompleta;
 import org.palomafp.apijuegos.api.modelo.enums.Rol;
 import org.palomafp.apijuegos.api.repositories.UsuarioRepo;
+import org.palomafp.apijuegos.api.services.ListaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -57,6 +60,9 @@ class AutorizacionIntegrationTest {
 
     @MockitoBean
     private UsuarioRepo usuarioRepo;
+
+    @MockitoBean
+    private ListaService listaService;
 
     /**
      * Registra un usuario en el repositorio simulado y devuelve un token JWT real
@@ -110,6 +116,39 @@ class AutorizacionIntegrationTest {
 
         mockMvc.perform(get("/api/usuarios/1"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Anonimo puede ver el perfil publico completo con su coleccion")
+    void anonimoLeePerfilPublicoCompleto() throws Exception {
+        Usuario usuario = new Usuario();
+        usuario.setNombre("revisor");
+        usuario.setContrasenia("clave12345");
+        usuario.setRol(Rol.usuarioNormal);
+        usuario.setMiId(1);
+        when(usuarioRepo.findByNombre("revisor")).thenReturn(usuario);
+        when(listaService.obtener(1)).thenReturn(new ListaCompleta(List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/api/usuarios/perfil/revisor"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuario.nombre").value("revisor"))
+                .andExpect(jsonPath("$.lista.entradas").isArray());
+    }
+
+    @Test
+    @DisplayName("Anonimo NO puede modificar su cuenta ni su contrasenia")
+    void anonimoNoActualizaCuenta() throws Exception {
+        mockMvc.perform(put("/api/usuarios/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"otro","urlImagen":null}"""))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(put("/api/usuarios/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"contraseniaActual":"clave12345","contraseniaNueva":"nueva12345"}"""))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.palomafp.apijuegos.api.excepciones.RecursoDuplicadoException;
 import org.palomafp.apijuegos.api.excepciones.RecursoNoEncontradoException;
 import org.palomafp.apijuegos.api.modelo.Usuario;
 import org.palomafp.apijuegos.api.modelo.enums.Rol;
@@ -265,5 +266,100 @@ class UsuarioServiceTest {
         assertThrows(RecursoNoEncontradoException.class, () -> usuarioService.borrarCuenta(99));
         verify(entradaListaService, never()).borrarPorUsuario(anyInt());
         verify(usuarioRepo, never()).deleteByMiId(anyInt());
+    }
+
+    @Test
+    void actualizarPerfilCambiaNombreYUrlSinTocarContrasenia() {
+        Usuario usuario = new Usuario();
+        usuario.setMiId(7);
+        usuario.setNombre("ana");
+        usuario.setContrasenia("$2a$10$hashOriginal");
+        usuario.setRol(Rol.usuarioNormal);
+        when(usuarioRepo.findByMiId(7)).thenReturn(usuario);
+        when(usuarioRepo.findByNombre("ana2")).thenReturn(null);
+        when(usuarioRepo.save(usuario)).thenReturn(usuario);
+
+        Usuario resultado = usuarioService.actualizarPerfil(7, "  ana2  ", "https://ejemplo.com/a.png");
+
+        assertEquals("ana2", resultado.getNombre());
+        assertEquals("https://ejemplo.com/a.png", resultado.getUrlImagen());
+        assertEquals("$2a$10$hashOriginal", resultado.getContrasenia());
+        verify(usuarioRepo, times(1)).save(usuario);
+    }
+
+    @Test
+    void actualizarPerfilConNombreDeOtroLanzaDuplicado() {
+        Usuario usuario = new Usuario();
+        usuario.setMiId(7);
+        usuario.setNombre("ana");
+        Usuario otro = new Usuario();
+        otro.setMiId(8);
+        otro.setNombre("ana2");
+        when(usuarioRepo.findByMiId(7)).thenReturn(usuario);
+        when(usuarioRepo.findByNombre("ana2")).thenReturn(otro);
+
+        assertThrows(RecursoDuplicadoException.class,
+                () -> usuarioService.actualizarPerfil(7, "ana2", null));
+        verify(usuarioRepo, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void actualizarPerfilConUrlInvalidaLanzaIllegalArgument() {
+        Usuario usuario = new Usuario();
+        usuario.setMiId(7);
+        usuario.setNombre("ana");
+        when(usuarioRepo.findByMiId(7)).thenReturn(usuario);
+        when(usuarioRepo.findByNombre("ana2")).thenReturn(null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(7, "ana2", "no-es-url"));
+        verify(usuarioRepo, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void actualizarPerfilInexistenteLanzaNoEncontrado() {
+        when(usuarioRepo.findByMiId(99)).thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> usuarioService.actualizarPerfil(99, "ana", null));
+    }
+
+    @Test
+    void cambiarContraseniaCodificaLaNuevaSiLaActualCoincide() {
+        Usuario usuario = new Usuario();
+        usuario.setMiId(7);
+        usuario.setNombre("ana");
+        usuario.setContrasenia("$2a$10$hashActual");
+        when(usuarioRepo.findByMiId(7)).thenReturn(usuario);
+        when(passwordEncoder.matches("actual123", "$2a$10$hashActual")).thenReturn(true);
+        when(passwordEncoder.encode("nueva12345")).thenReturn("$2a$10$hashNuevo");
+
+        usuarioService.cambiarContrasenia(7, "actual123", "nueva12345");
+
+        assertEquals("$2a$10$hashNuevo", usuario.getContrasenia());
+        verify(usuarioRepo, times(1)).save(usuario);
+    }
+
+    @Test
+    void cambiarContraseniaConActualIncorrectaNoGuarda() {
+        Usuario usuario = new Usuario();
+        usuario.setMiId(7);
+        usuario.setNombre("ana");
+        usuario.setContrasenia("$2a$10$hashActual");
+        when(usuarioRepo.findByMiId(7)).thenReturn(usuario);
+        when(passwordEncoder.matches("mala12345", "$2a$10$hashActual")).thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarioService.cambiarContrasenia(7, "mala12345", "nueva12345"));
+        verify(usuarioRepo, never()).save(any(Usuario.class));
+        verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void cambiarContraseniaInexistenteLanzaNoEncontrado() {
+        when(usuarioRepo.findByMiId(99)).thenReturn(null);
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> usuarioService.cambiarContrasenia(99, "actual123", "nueva12345"));
     }
 }

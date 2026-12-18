@@ -119,12 +119,14 @@ public class SecurityConfig {
                         // Portadas redimensionadas: las imágenes del catálogo son públicas.
                         // El servicio limita las URLs al CDN de SteamGridDB (sin SSRF).
                         .requestMatchers(HttpMethod.GET, "/api/imagenes").permitAll()
-                        // Perfiles públicos de usuario por id o por nombre. Ya no exponen
-                        // credenciales (contrasenia es WRITE_ONLY), asi que un visitante
-                        // anonimo puede ver quien ha escrito una reseña.
-                        // OJO: seelistan a proposito, sin "/**", para no abrir
+                        // Perfiles públicos de usuario por id, por nombre o con su
+                        // colección completa. Ya no exponen credenciales (contrasenia
+                        // es WRITE_ONLY), asi que un visitante anonimo puede ver quien
+                        // ha escrito una reseña y explorar su perfil.
+                        // OJO: se listan a proposito, sin "/**", para no abrir
                         // GET /api/usuarios (listado completo), que exige administrador.
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios/*", "/api/usuarios/nombre/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios/*", "/api/usuarios/nombre/*",
+                                "/api/usuarios/perfil/*").permitAll()
                         // Para acceder a Swagger/OpenAPI si es necesario que estén públicas
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").hasRole("administrador")
                         // Sonda de salud de Render. Sin esto devuelve 401, el servicio

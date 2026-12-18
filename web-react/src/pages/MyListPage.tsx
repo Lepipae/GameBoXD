@@ -13,11 +13,13 @@ import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
 import { eliminarCuenta } from '../services/cuenta';
 import { actualizarIdsListaDesdeEntradas, marcarIdLista } from '../services/lista';
+import { precargarRuta } from '../services/prefetchRutas';
 import { assetUrl } from '../utils/basePath';
 import { filtrarYOrdenarRegistros, type OrdenColeccion, type RegistroColeccion } from '../utils/collection';
 import type {
@@ -61,6 +63,8 @@ const COLOR_ESTADO: Record<Estado, string> = {
   empezado: '#FFD700',
   terminado: '#00E676',
 };
+const precargarCuenta = () => precargarRuta('cuenta');
+const precargarPerfil = () => precargarRuta('perfil');
 
 interface RegistroEntrada extends RegistroColeccion {
   entrada: EntradaLista;
@@ -493,7 +497,6 @@ export function MyListPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const inicial = String(user.nombre || 'U').trim().charAt(0).toUpperCase() || 'U';
   const nombreEditando = entradaEditando
     ? juegosMap.get(entradaEditando.idVideojuego)?.nombre ??
       juegosMap.get(Number(entradaEditando.idVideojuego))?.nombre ??
@@ -512,9 +515,12 @@ export function MyListPage() {
           <div className="user-profile-header">
             <div className="profile-left">
               <div className="profile-avatar-container">
-                <div id="user-avatar-placeholder" className="avatar-placeholder">
-                  {inicial}
-                </div>
+                <UserAvatar
+                  id="user-avatar"
+                  url={user.urlImagen}
+                  nombre={user.nombre || 'U'}
+                  size="lg"
+                />
               </div>
               <div className="profile-info">
                 <h2>
@@ -524,6 +530,22 @@ export function MyListPage() {
               </div>
             </div>
             <div className="profile-right">
+              <Link
+                to="/cuenta"
+                className="profile-action-link"
+                onPointerEnter={precargarCuenta}
+                onFocus={precargarCuenta}
+              >
+                Ajustes de cuenta
+              </Link>
+              <Link
+                to={`/usuario/${encodeURIComponent(user.nombre || '')}`}
+                className="profile-action-link"
+                onPointerEnter={precargarPerfil}
+                onFocus={precargarPerfil}
+              >
+                Ver perfil público
+              </Link>
               <button
                 id="btn-delete-account"
                 className="delete-account-button"

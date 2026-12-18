@@ -16,6 +16,8 @@ const MyListPage = lazy(() => cargarRuta('miLista'));
 const InsertGamePage = lazy(() => cargarRuta('insertar'));
 const AdminPage = lazy(() => cargarRuta('admin'));
 const AdminGameEditPage = lazy(() => cargarRuta('adminJuego'));
+const UserProfilePage = lazy(() => cargarRuta('perfil'));
+const AccountSettingsPage = lazy(() => cargarRuta('cuenta'));
 
 type IdleWindow = Window & {
   requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
@@ -40,11 +42,20 @@ export function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/busqueda" element={<SearchPage />} />
         <Route path="/juego/:id" element={<GameDetailPage />} />
+        <Route path="/usuario/:nombre" element={<UserProfilePage />} />
         <Route
           path="/miLista"
           element={
             <ProtectedRoute>
               <MyListPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cuenta"
+          element={
+            <ProtectedRoute>
+              <AccountSettingsPage />
             </ProtectedRoute>
           }
         />
@@ -133,10 +144,12 @@ export default function App() {
       precargarRuta('busqueda');
       precargarRuta('detalle');
       precargarRuta('login');
+      precargarRuta('perfil');
       // Las rutas protegidas no se piden sin sesión: el visitante anónimo no
       // puede abrirlas y ProtectedRoute redirige a /login sin cargarlas.
       if (getToken()) {
         precargarRuta('miLista');
+        precargarRuta('cuenta');
         const usuario = getCurrentUser();
         if (usuario?.rol === 'administrador') {
           precargarRuta('insertar');

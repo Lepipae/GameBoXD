@@ -153,6 +153,31 @@ export interface EntradaListaPayload {
   idUsuario: number;
 }
 
+/** GET /api/usuarios/perfil/{nombre} — perfil público con su colección */
+export interface PerfilPublicoDTO {
+  usuario: UsuarioPublicoDTO;
+  lista: ListaCompleta;
+}
+
+/** Body de PUT /api/usuarios/me */
+export interface ActualizarPerfilPayload {
+  nombre: string;
+  urlImagen: string | null;
+}
+
+/** Respuesta de PUT /api/usuarios/me (incluye JWT renovado) */
+export interface PerfilActualizadoDTO {
+  jwt: string;
+  rol?: Rol;
+  usuario: UsuarioPublicoDTO;
+}
+
+/** Body de PUT /api/usuarios/me/password */
+export interface CambiarContraseniaPayload {
+  contraseniaActual: string;
+  contraseniaNueva: string;
+}
+
 /** Payload de POST /api/usuarios (registro). `rol` es @NotNull en Usuario.java; el backend lo fuerza a usuarioNormal. */
 export interface RegistroPayload {
   nombre: string;

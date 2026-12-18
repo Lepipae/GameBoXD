@@ -153,6 +153,71 @@ public class UsuarioService {
     }
 
     /**
+     * Actualiza el nombre y el avatar (enlace externo) del usuario indicado.
+     *
+     * <p>El nombre debe seguir siendo único y el enlace de imagen debe ser
+     * http(s); el validador del modelo se encarga de rechazar cualquier otro
+     * valor. La contraseña no se modifica.</p>
+     *
+     * @param miId      Id interno del usuario autenticado.
+     * @param nombre    Nuevo nombre visible.
+     * @param urlImagen Enlace de la imagen, o null/vacío para quitarla.
+     * @return Usuario guardado.
+     * @throws RecursoNoEncontradoException si el usuario no existe.
+     * @throws RecursoDuplicadoException    si otro usuario ya usa ese nombre.
+     */
+    public Usuario actualizarPerfil(int miId, String nombre, String urlImagen) {
+        Usuario usuario = usuarioRepo.findByMiId(miId);
+        if (usuario == null) {
+            throw new RecursoNoEncontradoException("No existe ningun usuario con el id " + miId);
+        }
+
+        String nombreLimpio = nombre == null ? "" : nombre.trim();
+        if (nombreLimpio.isEmpty()) {
+            throw new IllegalArgumentException("El nombre es obligatorio");
+        }
+        if (nombreLimpio.length() > 50) {
+            throw new IllegalArgumentException("El nombre no puede superar los 50 caracteres");
+        }
+
+        Usuario previo = usuarioRepo.findByNombre(nombreLimpio);
+        if (previo != null && previo.getMiId() != miId) {
+            throw new RecursoDuplicadoException("Ya existe un usuario con ese nombre");
+        }
+
+        usuario.setNombre(nombreLimpio);
+        usuario.setUrlImagen(urlImagen);
+        return usuarioRepo.save(usuario);
+    }
+
+    /**
+     * Cambia la contraseña comprobando antes la contraseña actual.
+     *
+     * @param miId               Id interno del usuario autenticado.
+     * @param contraseniaActual  Contraseña actual en texto plano.
+     * @param contraseniaNueva   Contraseña nueva en texto plano (mínimo 8).
+     * @throws RecursoNoEncontradoException si el usuario no existe.
+     * @throws IllegalArgumentException     si la contraseña actual no coincide o la nueva no es válida.
+     */
+    public void cambiarContrasenia(int miId, String contraseniaActual, String contraseniaNueva) {
+        Usuario usuario = usuarioRepo.findByMiId(miId);
+        if (usuario == null) {
+            throw new RecursoNoEncontradoException("No existe ningun usuario con el id " + miId);
+        }
+        if (usuario.getContrasenia() == null
+                || contraseniaActual == null
+                || !passwordEncoder.matches(contraseniaActual, usuario.getContrasenia())) {
+            throw new IllegalArgumentException("La contraseña actual no es correcta");
+        }
+        if (contraseniaNueva == null || contraseniaNueva.length() < 8) {
+            throw new IllegalArgumentException("La contraseña nueva debe tener al menos 8 caracteres");
+        }
+
+        usuario.setContrasenia(passwordEncoder.encode(contraseniaNueva));
+        usuarioRepo.save(usuario);
+    }
+
+    /**
      * Borra un usuario a partir de su id interno
      * @param id Id interno del usuario
      */

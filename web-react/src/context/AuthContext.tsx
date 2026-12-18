@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AuthResponse, UsuarioPublicoDTO } from '../types/api';
+import type { AuthResponse, Rol, UsuarioPublicoDTO } from '../types/api';
 import { apiFetch } from '../services/api';
 import { limpiarCacheLista } from '../services/lista';
 import {
@@ -30,6 +30,7 @@ interface AuthContextValue {
   logout: () => void;
   clearAuth: () => void;
   refreshProfile: () => Promise<StoredUser | null>;
+  updateSession: (perfil: UsuarioPublicoDTO, jwt?: string | null, rol?: Rol) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -122,6 +123,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /**
+   * Sustituye los datos de sesión con el perfil recién guardado. Si el backend
+   * emite un JWT renovado (al cambiar el nombre) se guarda también para que la
+   * siguiente petición siga autenticada con el nombre nuevo.
+   */
+  const updateSession = useCallback(
+    (perfil: UsuarioPublicoDTO, jwt?: string | null, rol?: Rol) => {
+      const tokenActual = jwt ?? getToken();
+      if (!tokenActual) return;
+      const actual = getCurrentUser();
+      const actualizado: StoredUser = {
+        ...(actual ?? {}),
+        token: tokenActual,
+        miId: perfil.miId,
+        nombre: perfil.nombre,
+        urlImagen: perfil.urlImagen ?? null,
+        ...(rol ? { rol } : actual?.rol ? { rol: actual.rol } : {}),
+      };
+      setSession(tokenActual, actualizado);
+      setToken(tokenActual);
+      setUser(actualizado);
+    },
+    [],
+  );
+
   const clearAuth = useCallback(() => {
     limpiarCacheLista();
     clearSession();
@@ -142,8 +168,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       clearAuth,
       refreshProfile,
+      updateSession,
     }),
-    [user, token, login, logout, clearAuth, refreshProfile],
+    [user, token, login, logout, clearAuth, refreshProfile, updateSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

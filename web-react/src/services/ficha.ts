@@ -11,6 +11,7 @@ export const USUARIO_ANONIMO = 'Usuario Anónimo';
 export async function cargarUsuariosEnLote(
   idsUsuarios: number[],
   cache: Map<number, string>,
+  perfiles?: Map<number, UsuarioPublicoDTO>,
 ): Promise<void> {
   const pendientes = idsUsuarios.filter((id) => !cache.has(id));
   if (pendientes.length === 0) return;
@@ -26,6 +27,7 @@ export async function cargarUsuariosEnLote(
     for (const usuario of Array.isArray(usuarios) ? usuarios : []) {
       if (!usuario) continue;
       cache.set(usuario.miId, usuario.nombre);
+      perfiles?.set(usuario.miId, usuario);
       encontrados.add(usuario.miId);
     }
 

@@ -368,6 +368,27 @@
     }
 }
 
+.review-author {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.review-author .review-user-name {
+    margin-bottom: 0;
+}
+
+.review-author a {
+    color: inherit;
+    transition: color 0.2s ease;
+}
+
+.review-author a:hover {
+    color: #FF6A26;
+    text-decoration: underline;
+}
+
 .review-user-name {
     color: #FF4B00;
     font-size: 14px;

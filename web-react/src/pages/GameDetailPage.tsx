@@ -3,16 +3,17 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../services/api';
-import { cargarUsuariosEnLote } from '../services/ficha';
+import { USUARIO_ANONIMO, cargarUsuariosEnLote } from '../services/ficha';
 import { marcarIdLista, obtenerIdsLista } from '../services/lista';
 import { precargarRuta } from '../services/prefetchRutas';
 import { saveReturnUrl } from '../services/redirect';
 import { registrarVisualizacion } from '../services/visualizaciones';
 import { formatearFecha } from '../utils/fecha';
-import type { FichaJuego } from '../types/api';
+import type { FichaJuego, UsuarioPublicoDTO } from '../types/api';
 import '../styles/detalle.css';
 
 type EstadoBoton = 'oculto' | 'login' | 'verificando' | 'disponible' | 'anyadiendo' | 'enLista';
@@ -20,6 +21,7 @@ type EstadoBoton = 'oculto' | 'login' | 'verificando' | 'disponible' | 'anyadien
 const COVER_WIDTHS = [400, 600];
 const precargarBusqueda = () => precargarRuta('busqueda');
 const precargarAdminJuego = () => precargarRuta('adminJuego');
+const precargarPerfil = () => precargarRuta('perfil');
 
 export function GameDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -31,6 +33,7 @@ export function GameDetailPage() {
   const [cargando, setCargando] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nombresAutores, setNombresAutores] = useState<Record<number, string>>({});
+  const [autoresPorId, setAutoresPorId] = useState<Record<number, UsuarioPublicoDTO>>({});
   const [estadoBoton, setEstadoBoton] = useState<EstadoBoton>('oculto');
   const [idUsuarioLista, setIdUsuarioLista] = useState<number | null>(null);
   const [visualizaciones, setVisualizaciones] = useState<number | null>(null);
@@ -52,6 +55,7 @@ export function GameDetailPage() {
     setVisualizaciones(null);
     cacheAutoresRef.current = new Map();
     setNombresAutores({});
+    setAutoresPorId({});
 
     (async () => {
       try {
@@ -66,9 +70,11 @@ export function GameDetailPage() {
         if (cancelado) return;
 
         const cache = cacheAutoresRef.current;
+        const autoresIniciales: Record<number, UsuarioPublicoDTO> = {};
         for (const autor of Array.isArray(data.autores) ? data.autores : []) {
           if (autor && autor.miId != null) {
             cache.set(autor.miId, autor.nombre);
+            autoresIniciales[autor.miId] = autor;
           }
         }
         const mapaInicial: Record<number, string> = {};
@@ -76,6 +82,7 @@ export function GameDetailPage() {
           mapaInicial[key] = nombre;
         });
         setNombresAutores(mapaInicial);
+        setAutoresPorId(autoresIniciales);
         setVisualizaciones(
           typeof data.juego.visualizaciones === 'number' && Number.isFinite(data.juego.visualizaciones)
             ? data.juego.visualizaciones
@@ -92,13 +99,23 @@ export function GameDetailPage() {
         const idsUnicos = [...new Set(resenyasConTexto.map((r) => r.idUsuario))];
         const faltan = idsUnicos.filter((idUsuario) => !cache.has(idUsuario));
         if (faltan.length > 0) {
-          await cargarUsuariosEnLote(faltan, cache);
+          const perfiles = new Map<number, UsuarioPublicoDTO>();
+          await cargarUsuariosEnLote(faltan, cache, perfiles);
           if (cancelado) return;
           const actualizado: Record<number, string> = {};
           cache.forEach((nombre, key) => {
             actualizado[key] = nombre;
           });
           setNombresAutores(actualizado);
+          if (perfiles.size > 0) {
+            setAutoresPorId((previos) => {
+              const siguiente = { ...previos };
+              perfiles.forEach((perfil, key) => {
+                siguiente[key] = perfil;
+              });
+              return siguiente;
+            });
+          }
         }
       } catch (err) {
         if (cancelado) return;
@@ -410,14 +427,42 @@ export function GameDetailPage() {
                         ? resenya.miId
                         : String(resenya.miId ?? '').replace(/[^0-9]/g, '');
                     const notaResenya = Number(resenya.nota);
+                    const autor = autoresPorId[resenya.idUsuario];
+                    const nombreAutor =
+                      nombresAutores[resenya.idUsuario] ?? 'Cargando usuario...';
+                    const tienePerfil =
+                      Boolean(autor) ||
+                      (nombreAutor !== 'Cargando usuario...' && nombreAutor !== USUARIO_ANONIMO);
+                    const perfilUrl = tienePerfil
+                      ? `/usuario/${encodeURIComponent(autor?.nombre ?? nombreAutor)}`
+                      : null;
                     return (
                       <div className="review-card" key={`${resenya.miId}-${index}`}>
                         <div className="review-rating">
                           {(Number.isFinite(notaResenya) ? notaResenya : 0).toFixed(1)}
                         </div>
                         <div className="review-content">
-                          <div className="review-user-name" id={`review-username-${safeMiId}`}>
-                            {nombresAutores[resenya.idUsuario] ?? 'Cargando usuario...'}
+                          <div className="review-author">
+                            {autor && (
+                              <UserAvatar
+                                url={autor.urlImagen}
+                                nombre={autor.nombre}
+                                size="sm"
+                              />
+                            )}
+                            <div className="review-user-name" id={`review-username-${safeMiId}`}>
+                              {perfilUrl ? (
+                                <Link
+                                  to={perfilUrl}
+                                  onPointerEnter={precargarPerfil}
+                                  onFocus={precargarPerfil}
+                                >
+                                  {nombreAutor}
+                                </Link>
+                              ) : (
+                                nombreAutor
+                              )}
+                            </div>
                           </div>
                           <div className="review-text-content">
                             &quot;{String(resenya.resenya ?? '')}&quot;
