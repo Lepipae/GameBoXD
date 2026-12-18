@@ -10,19 +10,9 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import {
-  LazyMotion,
-  animate,
-  domAnimation,
-  m,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from 'motion/react';
 
 import './RubberSegment.css';
 
-const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 const SPRING_UI = { type: 'spring', duration: 0.3, bounce: 0 } as const;
 const SPRING_MOMENTUM = { type: 'spring', duration: 0.4, bounce: 0.2 } as const;
 const SPRING_RELAX = { type: 'spring', duration: 0.16, bounce: 0 } as const;
@@ -56,6 +46,26 @@ interface DragState {
   w: number;
   hist: [number, number][];
 }
+
+interface EdgeValue {
+  value: number;
+  velocity: number;
+  cancel: (() => void) | null;
+}
+
+interface SpringAnimation {
+  type: 'spring';
+  duration: number;
+  bounce: number;
+}
+
+interface TweenAnimation {
+  type: 'tween';
+  duration: number;
+  ease: (progress: number) => number;
+}
+
+type AnimationConfig = SpringAnimation | TweenAnimation;
 
 export interface RubberSegmentItem {
   value: string;
@@ -111,6 +121,58 @@ const nearestSlot = (slots: Slot[], x: number) => {
   return best;
 };
 
+// Curva de easing equivalente a cubic-bezier(0.23, 1, 0.32, 1).
+const crearCubicBezier = (x1: number, y1: number, x2: number, y2: number) => {
+  const ax = 1 - 3 * x2 + 3 * x1;
+  const bx = 3 * x2 - 6 * x1;
+  const cx = 3 * x1;
+  const ay = 1 - 3 * y2 + 3 * y1;
+  const by = 3 * y2 - 6 * y1;
+  const cy = 3 * y1;
+  const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t: number) => ((ay * t + by) * t + cy) * t;
+  const sampleDX = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const dx = sampleX(t) - x;
+      if (Math.abs(dx) < 1e-5) break;
+      const d = sampleDX(t);
+      if (Math.abs(d) < 1e-6) break;
+      t = clamp(t - dx / d, 0, 1);
+    }
+    return sampleY(t);
+  };
+};
+const EASE_OUT = crearCubicBezier(0.23, 1, 0.32, 1);
+
+const stopEdge = (edge: EdgeValue) => {
+  edge.cancel?.();
+  edge.cancel = null;
+};
+
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setReduced(query.matches);
+    onChange();
+    query.addEventListener?.('change', onChange);
+    return () => query.removeEventListener?.('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
 export default function RubberSegment({
   items,
   value,
@@ -145,6 +207,7 @@ export default function RubberSegment({
   const reduce = useReducedMotion();
 
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const slots = useRef<Slot[]>([]);
   const box = useRef<DOMRect | null>(null);
@@ -152,15 +215,143 @@ export default function RubberSegment({
   const handoff = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const drag = useRef<DragState | null>(null);
   const gen = useRef(0);
+  const innerW = useRef(0);
+  const edgeL = useRef<EdgeValue>({ value: 0, velocity: 0, cancel: null });
+  const edgeR = useRef<EdgeValue>({ value: 0, velocity: 0, cancel: null });
 
-  const edgeL = useMotionValue(0);
-  const edgeR = useMotionValue(0);
-  const innerW = useMotionValue(0);
   const thumbRadius = Math.max(0, radius - inset);
-  const clipPath = useTransform(
-    () =>
-      `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`,
-  );
+
+  const applyClip = () => {
+    const thumb = thumbRef.current;
+    if (!thumb) return;
+    const left = Math.max(0, edgeL.current.value);
+    const right = Math.max(0, innerW.current - edgeR.current.value);
+    thumb.style.clipPath = `inset(0 ${right}px 0 ${left}px round ${thumbRadius}px)`;
+  };
+
+  const jumpEdge = (edge: EdgeValue, next: number) => {
+    stopEdge(edge);
+    edge.value = next;
+    edge.velocity = 0;
+    applyClip();
+  };
+
+  const setEdge = (edge: EdgeValue, next: number) => {
+    edge.value = next;
+    edge.velocity = 0;
+    applyClip();
+  };
+
+  const animateEdge = (
+    edge: EdgeValue,
+    target: number,
+    animation: AnimationConfig,
+    initialVelocity?: number,
+  ): Promise<void> => {
+    stopEdge(edge);
+    return new Promise((resolve) => {
+      const startValue = edge.value;
+      const durationMs = animation.duration * 1000;
+      if (!(durationMs > 0)) {
+        edge.value = target;
+        edge.velocity = 0;
+        applyClip();
+        resolve();
+        return;
+      }
+
+      let rafId = 0;
+      let finished = false;
+      let lastTime = 0;
+
+      const finish = (finalValue: number, finalVelocity: number) => {
+        if (finished) return;
+        finished = true;
+        edge.value = finalValue;
+        edge.velocity = finalVelocity;
+        edge.cancel = null;
+        applyClip();
+        resolve();
+      };
+
+      edge.cancel = () => {
+        cancelAnimationFrame(rafId);
+        if (finished) return;
+        finished = true;
+        edge.cancel = null;
+        resolve();
+      };
+
+      const startTime = performance.now();
+
+      if (animation.type === 'tween') {
+        const total = animation.duration * 1000;
+        const step = (now: number) => {
+          const progress = clamp((now - startTime) / total, 0, 1);
+          const next = startValue + (target - startValue) * animation.ease(progress);
+          if (lastTime) {
+            edge.velocity = ((next - edge.value) / Math.max(now - lastTime, 1)) * 1000;
+          }
+          lastTime = now;
+          edge.value = next;
+          applyClip();
+          if (progress >= 1) {
+            finish(target, 0);
+            return;
+          }
+          rafId = requestAnimationFrame(step);
+        };
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+
+      const bounce = clamp(animation.bounce, 0, 1);
+      const zeta = clamp(1 - bounce, 0.05, 1);
+      const wn = (2 * Math.PI) / Math.max(animation.duration, 0.001);
+      const x0 = startValue - target;
+      const v0 = initialVelocity ?? edge.velocity;
+      if (Math.abs(x0) < 1e-4 && Math.abs(v0) < 1e-2) {
+        finish(target, 0);
+        return;
+      }
+
+      const criticallyDamped = zeta >= 0.999;
+      const wd = criticallyDamped ? 0 : wn * Math.sqrt(1 - zeta * zeta);
+      const bCoef = criticallyDamped ? v0 + wn * x0 : (v0 + zeta * wn * x0) / wd;
+      const maxDuration = Math.max(animation.duration * 2.5, 0.5);
+
+      const step = (now: number) => {
+        const elapsed = (now - startTime) / 1000;
+        const t = Math.min(elapsed, maxDuration);
+        const exp = Math.exp(-zeta * wn * t);
+        let offset: number;
+        let velocity: number;
+        if (criticallyDamped) {
+          offset = exp * (x0 + bCoef * t);
+          velocity = exp * (bCoef - wn * (x0 + bCoef * t));
+        } else {
+          const cos = Math.cos(wd * t);
+          const sin = Math.sin(wd * t);
+          offset = exp * (x0 * cos + bCoef * sin);
+          velocity =
+            exp *
+            ((-zeta * wn * x0 + wd * bCoef) * cos + (-zeta * wn * bCoef - wd * x0) * sin);
+        }
+        edge.value = target + offset;
+        edge.velocity = velocity;
+        applyClip();
+        if (
+          elapsed >= maxDuration ||
+          (Math.abs(offset) < 0.02 && Math.abs(velocity) < 1)
+        ) {
+          finish(target, 0);
+          return;
+        }
+        rafId = requestAnimationFrame(step);
+      };
+      rafId = requestAnimationFrame(step);
+    });
+  };
 
   const t = (seconds: number) => seconds / speed;
 
@@ -169,8 +360,8 @@ export default function RubberSegment({
     if (!s) return;
     clearTimeout(handoff.current);
     gen.current += 1;
-    edgeL.jump(s.l);
-    edgeR.jump(s.r);
+    jumpEdge(edgeL.current, s.l);
+    jumpEdge(edgeR.current, s.r);
   };
 
   const measure = () => {
@@ -184,7 +375,7 @@ export default function RubberSegment({
       const r = el.getBoundingClientRect();
       return { l: r.left - rect.left - inset, r: r.right - rect.left - inset };
     });
-    innerW.set(rect.width - inset * 2);
+    innerW.current = rect.width - inset * 2;
     jumpTo(committed.current);
   };
 
@@ -198,7 +389,7 @@ export default function RubberSegment({
     }
     return () => observer?.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listKey, size, inset, equalSlots]);
+  }, [listKey, size, inset, equalSlots, radius]);
 
   useEffect(() => {
     if (!drag.current && committed.current !== index) {
@@ -210,10 +401,10 @@ export default function RubberSegment({
   useEffect(
     () => () => {
       clearTimeout(handoff.current);
-      edgeL.stop();
-      edgeR.stop();
+      stopEdge(edgeL.current);
+      stopEdge(edgeR.current);
     },
-    [edgeL, edgeR],
+    [],
   );
 
   const commit = (i: number) => {
@@ -227,27 +418,45 @@ export default function RubberSegment({
     const b = slots.current[to];
     if (!b) return;
     const g = ++gen.current;
-    const dir = Math.sign((b.l + b.r) / 2 - (edgeL.get() + edgeR.get()) / 2) || 1;
+    const dir =
+      Math.sign((b.l + b.r) / 2 - (edgeL.current.value + edgeR.current.value) / 2) || 1;
     const [lead, leadTo, trail, trailTo] =
-      dir > 0 ? [edgeR, b.r, edgeL, b.l] : [edgeL, b.l, edgeR, b.r];
-    const velocityFor = (mv: typeof edgeL) =>
-      clamp(v === null ? mv.getVelocity() : v, -MAX_VELOCITY, MAX_VELOCITY);
-    animate(lead, leadTo, {
-      ...(flick ? SPRING_MOMENTUM : SPRING_UI),
-      duration: t(flick ? 0.4 : 0.3),
-      velocity: velocityFor(lead),
-    });
+      dir > 0
+        ? [edgeR.current, b.r, edgeL.current, b.l]
+        : [edgeL.current, b.l, edgeR.current, b.r];
+    const velocityFor = (edge: EdgeValue) =>
+      clamp(v === null ? edge.velocity : v, -MAX_VELOCITY, MAX_VELOCITY);
+    const uiConfig = flick ? SPRING_MOMENTUM : SPRING_UI;
+    void animateEdge(
+      lead,
+      leadTo,
+      { ...uiConfig, duration: t(uiConfig.duration) },
+      velocityFor(lead),
+    );
     const trailVelocity = velocityFor(trail);
     if (!withSquash || squash <= 0) {
-      animate(trail, trailTo, { ...SPRING_UI, duration: t(0.3), velocity: trailVelocity });
+      void animateEdge(
+        trail,
+        trailTo,
+        { ...SPRING_UI, duration: t(SPRING_UI.duration) },
+        trailVelocity,
+      );
       return;
     }
-    animate(trail, trailTo + dir * squash, {
-      ...SPRING_UI,
-      duration: t(0.3),
-      velocity: trailVelocity,
-    }).then(() => {
-      if (gen.current === g) animate(trail, trailTo, { ...SPRING_RELAX, duration: t(0.16) });
+    void animateEdge(
+      trail,
+      trailTo + dir * squash,
+      { ...SPRING_UI, duration: t(SPRING_UI.duration) },
+      trailVelocity,
+    ).then(() => {
+      if (gen.current === g) {
+        void animateEdge(
+          trail,
+          trailTo,
+          { ...SPRING_RELAX, duration: t(SPRING_RELAX.duration) },
+          0,
+        );
+      }
     });
   };
 
@@ -258,14 +467,22 @@ export default function RubberSegment({
     clearTimeout(handoff.current);
     gen.current += 1;
     if (reduce) {
-      edgeL.jump(b.l);
-      edgeR.jump(b.r);
+      jumpEdge(edgeL.current, b.l);
+      jumpEdge(edgeR.current, b.r);
       return;
     }
     const u = stretch / (100 * Math.sqrt(Math.abs(to - from) || 1));
-    const tween = { duration: t(DILATE), ease: EASE_OUT };
-    animate(edgeL, b.l + (Math.min(a.l, b.l) - b.l) * u, tween);
-    animate(edgeR, b.r + (Math.max(a.r, b.r) - b.r) * u, tween);
+    const tween: TweenAnimation = { type: 'tween', duration: t(DILATE), ease: EASE_OUT };
+    void animateEdge(
+      edgeL.current,
+      b.l + (Math.min(a.l, b.l) - b.l) * u,
+      tween,
+    );
+    void animateEdge(
+      edgeR.current,
+      b.r + (Math.max(a.r, b.r) - b.r) * u,
+      tween,
+    );
     handoff.current = setTimeout(() => land(to, null, false, true), t(HANDOFF) * 1000);
   };
 
@@ -283,7 +500,8 @@ export default function RubberSegment({
       // pointer capture no disponible
     }
     const x = localX(e);
-    const onThumb = draggable && x >= edgeL.get() && x <= edgeR.get();
+    const onThumb =
+      draggable && x >= edgeL.current.value && x <= edgeR.current.value;
     drag.current = {
       id: e.pointerId,
       x0: x,
@@ -297,8 +515,8 @@ export default function RubberSegment({
     if (onThumb) {
       clearTimeout(handoff.current);
       gen.current += 1;
-      edgeL.stop();
-      edgeR.stop();
+      stopEdge(edgeL.current);
+      stopEdge(edgeR.current);
     } else if (!reduce) {
       e.currentTarget.dataset.pressed = '';
     }
@@ -313,26 +531,26 @@ export default function RubberSegment({
     if (!d.live) {
       if (Math.abs(x - d.x0) < DEADZONE) return;
       d.live = true;
-      d.offset = d.x0 - edgeL.get();
-      d.w = edgeR.get() - edgeL.get();
+      d.offset = d.x0 - edgeL.current.value;
+      d.w = edgeR.current.value - edgeL.current.value;
       if (trackRef.current) trackRef.current.dataset.held = '';
     }
-    const width = innerW.get();
+    const width = innerW.current;
     const l = x - d.offset;
     const maxL = width - d.w;
     if (reduce) {
       const c = clamp(l, 0, maxL);
-      edgeL.set(c);
-      edgeR.set(c + d.w);
+      setEdge(edgeL.current, c);
+      setEdge(edgeR.current, c + d.w);
     } else if (l < 0) {
-      edgeL.set(0);
-      edgeR.set(d.w - rubber(-l, d.w));
+      setEdge(edgeL.current, 0);
+      setEdge(edgeR.current, d.w - rubber(-l, d.w));
     } else if (l > maxL) {
-      edgeR.set(width);
-      edgeL.set(maxL + rubber(l - maxL, d.w));
+      setEdge(edgeR.current, width);
+      setEdge(edgeL.current, maxL + rubber(l - maxL, d.w));
     } else {
-      edgeL.set(l);
-      edgeR.set(l + d.w);
+      setEdge(edgeL.current, l);
+      setEdge(edgeR.current, l + d.w);
     }
   };
 
@@ -364,7 +582,10 @@ export default function RubberSegment({
     }
     const v = velocityOf(d.hist, e.timeStamp);
     const flick = Math.abs(v) > FLICK;
-    let to = nearestSlot(slots.current, (edgeL.get() + edgeR.get()) / 2 + project(v, glide));
+    let to = nearestSlot(
+      slots.current,
+      (edgeL.current.value + edgeR.current.value) / 2 + project(v, glide),
+    );
     if (flick && to === committed.current) to = clamp(to + Math.sign(v), 0, list.length - 1);
     commit(to);
     if (reduce) jumpTo(to);
@@ -415,54 +636,52 @@ export default function RubberSegment({
   } as CSSProperties;
 
   return (
-    <LazyMotion features={domAnimation} strict>
-      <div
-        ref={trackRef}
-        role="radiogroup"
+    <div
+      ref={trackRef}
+      role="radiogroup"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
       data-equal={equalSlots ? '' : undefined}
       data-draggable={draggable && !disabled ? '' : undefined}
-        className={`rubber-segment${className ? ` ${className}` : ''}`}
-        style={cssVars}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onLostPointerCapture={handlePointerCancel}
-      >
-        {list.map((item, i) => (
-          <button
-            key={item.value}
-            ref={(el) => {
-              itemRefs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={i === index}
-            tabIndex={i === index ? 0 : -1}
-            disabled={disabled}
-            className="rubber-segment__item"
-            onPointerDown={(e) => handlePointerDown(e, i)}
-            onKeyDown={handleKeyDown}
-            onClick={(e) => {
-              if (e.detail !== 0 || i === index) return;
-              commit(i);
-              travel(index, i);
-            }}
-          >
+      className={`rubber-segment${className ? ` ${className}` : ''}`}
+      style={cssVars}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onLostPointerCapture={handlePointerCancel}
+    >
+      {list.map((item, i) => (
+        <button
+          key={item.value}
+          ref={(el) => {
+            itemRefs.current[i] = el;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={i === index}
+          tabIndex={i === index ? 0 : -1}
+          disabled={disabled}
+          className="rubber-segment__item"
+          onPointerDown={(e) => handlePointerDown(e, i)}
+          onKeyDown={handleKeyDown}
+          onClick={(e) => {
+            if (e.detail !== 0 || i === index) return;
+            commit(i);
+            travel(index, i);
+          }}
+        >
+          {item.icon}
+          {item.label}
+        </button>
+      ))}
+      <div ref={thumbRef} className="rubber-segment__thumb" aria-hidden="true">
+        {list.map((item) => (
+          <span key={item.value} className="rubber-segment__item rubber-segment__copy">
             {item.icon}
             {item.label}
-          </button>
+          </span>
         ))}
-        <m.div className="rubber-segment__thumb" aria-hidden="true" style={{ clipPath }}>
-          {list.map((item) => (
-            <span key={item.value} className="rubber-segment__item rubber-segment__copy">
-              {item.icon}
-              {item.label}
-            </span>
-          ))}
-        </m.div>
       </div>
-    </LazyMotion>
+    </div>
   );
 }

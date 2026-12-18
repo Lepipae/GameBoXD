@@ -40,17 +40,7 @@ export default defineConfig(({ mode, command }) => {
           // React y el router cambian mucho menos que la app: su chunk con hash
           // propio se mantiene en caché entre despliegues.
           manualChunks(id) {
-            // El helper de precarga de Vite lo comparten la entrada y las rutas
-            // diferidas: debe vivir en el vendor para no arrastrar motion.
-            if (id.includes('vite/preload-helper')) return 'vendor';
-            if (id.includes('node_modules')) {
-              // motion solo lo usa el selector de estado de Mi lista: se separa
-              // del vendor para no cargarlo en el resto de rutas.
-              if (/[\\/]node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) {
-                return 'motion';
-              }
-              return 'vendor';
-            }
+            if (id.includes('node_modules')) return 'vendor';
             return undefined;
           },
         },

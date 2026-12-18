@@ -118,7 +118,8 @@ interface WarpState {
   magnet: [number, number, number, number, number];
   magnetGoal: number;
   lost: boolean;
-  quiet: number;
+  activityAt: number;
+  dirty: boolean;
   seen: Settings | null;
 }
 
@@ -427,6 +428,8 @@ const seedFor = (channel: number): [number, number, number, number] => {
 
 const INTRO_DONE: [number, number, number] = [1, 1, 1];
 const ZERO_RGB: RGB = [0, 0, 0];
+// Tras este tiempo sin interacción el fondo deja de redibujarse.
+const IDLE_MS = 4000;
 
 const introAt = (t: number): [number, number, number] => {
   if (t >= INTRO_SECONDS) return INTRO_DONE;
@@ -694,8 +697,13 @@ export default function CRTWarp({
       magnet: [0.5, 0.5, 0, 0, 0],
       magnetGoal: 0,
       lost: false,
-      quiet: 0,
+      activityAt: performance.now(),
+      dirty: true,
       seen: null,
+    };
+
+    const markActive = () => {
+      state.activityAt = performance.now();
     };
 
     const ensureTargets = () => {
@@ -727,7 +735,7 @@ export default function CRTWarp({
       const height = Math.max(1, Math.round((cssHeight ?? container.clientHeight) * ratio));
       state.pixel = ratio;
       if (width === state.width && height === state.height) return;
-      state.quiet = 0;
+      state.dirty = true;
       state.width = width;
       state.height = height;
       canvas.width = width;
@@ -815,7 +823,7 @@ export default function CRTWarp({
     let reducedMotion = reducedQuery?.matches ?? false;
     const onReducedChange = (event: MediaQueryListEvent) => {
       reducedMotion = event.matches;
-      state.quiet = 0;
+      state.dirty = true;
     };
 
     const render = (dt: number, reduced: boolean) => {
@@ -949,19 +957,20 @@ export default function CRTWarp({
       const goal = s.mouseReact && !reduced ? state.magnetGoal : 0;
       m[4] += (goal - m[4]) * (1 - Math.exp(-dt / 0.18));
 
-      const still = s.paused || reduced;
       const settling =
         Math.abs(m[4] - goal) > 0.002 ||
         (m[4] > 0.002 &&
           (Math.abs(m[2]) + Math.abs(m[3]) > 0.0005 || Math.abs(m[0] - state.pointer[0]) > 0.0005));
       const transient =
         state.flipAt >= 0 ||
+        state.dirty ||
         (s.intro && !reduced && state.clock - state.introAt < INTRO_SECONDS) ||
         settling;
-      if (state.seen !== s || transient || !still) state.quiet = 0;
-      else state.quiet += 1;
+      const active = !s.paused && !reduced && now - state.activityAt < IDLE_MS;
+      const shouldRender = state.seen !== s || transient || active;
       state.seen = s;
-      if (state.quiet > 90) return;
+      if (!shouldRender) return;
+      state.dirty = false;
 
       render(dt, reduced);
     };
@@ -972,6 +981,7 @@ export default function CRTWarp({
     let rectDirty = false;
     const markRectDirty = () => {
       rectDirty = true;
+      markActive();
     };
     const local = (event: { clientX: number; clientY: number }) => {
       if (rectDirty) {
@@ -991,6 +1001,7 @@ export default function CRTWarp({
     };
 
     const onMove = (event: PointerEvent) => {
+      markActive();
       const point = local(event);
       if (point.inside) {
         if (state.magnetGoal === 0 && state.magnet[4] < 0.02) {
@@ -1009,6 +1020,7 @@ export default function CRTWarp({
     };
 
     const onDown = (event: PointerEvent) => {
+      markActive();
       const s = settingsRef.current;
       if (!s.changeOnClick || event.button !== 0) return;
       if (
@@ -1033,21 +1045,34 @@ export default function CRTWarp({
     };
 
     const visibility = new IntersectionObserver((entries) => {
-      state.visible = entries.some((entry) => entry.isIntersecting);
+      const visible = entries.some((entry) => entry.isIntersecting);
+      if (visible && !state.visible) {
+        state.dirty = true;
+        markActive();
+      }
+      state.visible = visible;
     });
     visibility.observe(container);
     const sizes = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
       markRectDirty();
-      state.quiet = 0;
       resize(box?.width, box?.height);
     });
     sizes.observe(container);
     resize();
+    const onKeyDown = () => markActive();
+    const onVisibility = () => {
+      if (!document.hidden) {
+        state.dirty = true;
+        markActive();
+      }
+    };
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKeyDown, { passive: true });
     window.addEventListener('resize', markRectDirty);
     window.addEventListener('scroll', markRectDirty, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
     document.documentElement.addEventListener('pointerleave', onLeave);
     reducedQuery?.addEventListener?.('change', onReducedChange);
     canvas.addEventListener('webglcontextlost', onLost);
@@ -1059,8 +1084,10 @@ export default function CRTWarp({
       sizes.disconnect();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', markRectDirty);
       window.removeEventListener('scroll', markRectDirty);
+      document.removeEventListener('visibilitychange', onVisibility);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       reducedQuery?.removeEventListener?.('change', onReducedChange);
       canvas.removeEventListener('webglcontextlost', onLost);

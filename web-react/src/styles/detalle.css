@@ -304,6 +304,9 @@
     display: flex;
     gap: 20px;
     align-items: flex-start;
+    /* Las reseñas fuera de pantalla no se pintan hasta que hacen falta */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 120px;
 }
 
 .review-rating {

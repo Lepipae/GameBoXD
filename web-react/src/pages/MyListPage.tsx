@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
 import { eliminarCuenta } from '../services/cuenta';
+import { actualizarIdsListaDesdeEntradas, marcarIdLista } from '../services/lista';
 import { assetUrl } from '../utils/basePath';
 import { filtrarYOrdenarRegistros, type OrdenColeccion, type RegistroColeccion } from '../utils/collection';
 import type {
@@ -207,7 +208,7 @@ interface GameListCardProps {
   registro: RegistroEntrada;
   eliminando: boolean;
   onEditar: (entrada: EntradaLista) => void;
-  onEliminar: (idEntrada: number) => void;
+  onEliminar: (entrada: EntradaLista) => void;
 }
 
 const GameListCard = memo(function GameListCard({
@@ -241,7 +242,7 @@ const GameListCard = memo(function GameListCard({
             <button
               className="delete-entry-button"
               type="button"
-              onClick={() => onEliminar(entrada.miId)}
+              onClick={() => onEliminar(entrada)}
             >
               Limpiar Entrada Huérfana
             </button>
@@ -312,7 +313,7 @@ const GameListCard = memo(function GameListCard({
           <button
             className="delete-entry-button"
             type="button"
-            onClick={() => onEliminar(entrada.miId)}
+            onClick={() => onEliminar(entrada)}
           >
             Eliminar de mi lista
           </button>
@@ -352,6 +353,7 @@ export function MyListPage() {
         const desarrolladoras = Array.isArray(ficha?.desarrolladoras) ? ficha.desarrolladoras : [];
         setJuegosMap(new Map(juegos.filter(Boolean).map((juego) => [juego.miId, juego])));
         setDevsMap(new Map(desarrolladoras.filter(Boolean).map((dev) => [dev.miId, dev])));
+        actualizarIdsListaDesdeEntradas(idUsuario, listaEntradas);
         setEntradas(listaEntradas);
         setCargando(false);
       } catch (error) {
@@ -423,7 +425,8 @@ export function MyListPage() {
   }, []);
 
   const handleEliminarEntrada = useCallback(
-    (idEntrada: number) => {
+    (entrada: EntradaLista) => {
+      const idEntrada = entrada.miId;
       if (
         !window.confirm(
           '¿Estás seguro de que quieres eliminar este videojuego de tu lista personal?',
@@ -437,10 +440,11 @@ export function MyListPage() {
           if (!response.ok) {
             throw new Error('No se pudo eliminar el videojuego de tu lista.');
           }
+          marcarIdLista(entrada.idUsuario, parseInt(String(entrada.idVideojuego), 10), false);
           showToast('¡Videojuego eliminado con éxito de tu colección!', 'success');
           setEliminandoId(idEntrada);
           setTimeout(() => {
-            setEntradas((actuales) => actuales.filter((entrada) => entrada.miId !== idEntrada));
+            setEntradas((actuales) => actuales.filter((actual) => actual.miId !== idEntrada));
             setEliminandoId(null);
           }, 300);
         })

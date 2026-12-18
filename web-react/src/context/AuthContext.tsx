@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { AuthResponse, UsuarioPublicoDTO } from '../types/api';
 import { apiFetch } from '../services/api';
+import { limpiarCacheLista } from '../services/lista';
 import {
   clearSession,
   getCurrentUser,
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error('Error fetching user profile during login:', profileError);
       }
 
+      limpiarCacheLista();
       setSession(jwt, perfil);
       setToken(jwt || null);
       setUser(perfil);
@@ -121,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearAuth = useCallback(() => {
+    limpiarCacheLista();
     clearSession();
     setToken(null);
     setUser(null);

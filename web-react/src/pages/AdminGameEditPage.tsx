@@ -6,10 +6,14 @@ import { GameImage } from '../components/GameImage';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, mensajeError } from '../services/api';
+import { precargarRuta } from '../services/prefetchRutas';
 import { formatearFecha } from '../utils/fecha';
 import type { ResumenDesarrolladora, Videojuego } from '../types/api';
 import '../styles/insertar.css';
 import '../styles/admin.css';
+
+const precargarAdmin = () => precargarRuta('admin');
+const precargarDetalle = () => precargarRuta('detalle');
 
 /**
  * Edición de la ficha de un juego. Solo accesible para administradores:
@@ -208,11 +212,21 @@ export function AdminGameEditPage() {
               Editar ficha{juego?.nombre ? `: ${juego.nombre}` : ''}
             </h1>
             <div className="admin-edit-links">
-              <Link to="/admin" className="admin-secondary-button">
+              <Link
+                to="/admin"
+                className="admin-secondary-button"
+                onPointerEnter={precargarAdmin}
+                onFocus={precargarAdmin}
+              >
                 Volver al panel
               </Link>
               {juego && (
-                <Link to={`/juego/${juego.miId}`} className="admin-secondary-button">
+                <Link
+                  to={`/juego/${juego.miId}`}
+                  className="admin-secondary-button"
+                  onPointerEnter={precargarDetalle}
+                  onFocus={precargarDetalle}
+                >
                   Ver ficha pública
                 </Link>
               )}
@@ -228,7 +242,12 @@ export function AdminGameEditPage() {
           {!cargando && errorCarga && (
             <div className="admin-error-box" role="alert">
               <p>{errorCarga}</p>
-              <Link to="/admin" className="admin-secondary-button">
+              <Link
+                to="/admin"
+                className="admin-secondary-button"
+                onPointerEnter={precargarAdmin}
+                onFocus={precargarAdmin}
+              >
                 Volver al panel
               </Link>
             </div>
@@ -342,7 +361,12 @@ export function AdminGameEditPage() {
                     <button type="submit" className="submit-button" disabled={guardando}>
                       {guardando ? 'Guardando...' : 'Guardar cambios'}
                     </button>
-                    <Link to="/admin" className="admin-secondary-button">
+                    <Link
+                      to="/admin"
+                      className="admin-secondary-button"
+                      onPointerEnter={precargarAdmin}
+                      onFocus={precargarAdmin}
+                    >
                       Cancelar
                     </Link>
                   </div>

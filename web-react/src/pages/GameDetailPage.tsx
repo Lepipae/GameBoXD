@@ -7,15 +7,19 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../services/api';
 import { cargarUsuariosEnLote } from '../services/ficha';
+import { marcarIdLista, obtenerIdsLista } from '../services/lista';
+import { precargarRuta } from '../services/prefetchRutas';
 import { saveReturnUrl } from '../services/redirect';
 import { registrarVisualizacion } from '../services/visualizaciones';
 import { formatearFecha } from '../utils/fecha';
-import type { EntradaLista, FichaJuego } from '../types/api';
+import type { FichaJuego } from '../types/api';
 import '../styles/detalle.css';
 
 type EstadoBoton = 'oculto' | 'login' | 'verificando' | 'disponible' | 'anyadiendo' | 'enLista';
 
 const COVER_WIDTHS = [400, 600];
+const precargarBusqueda = () => precargarRuta('busqueda');
+const precargarAdminJuego = () => precargarRuta('adminJuego');
 
 export function GameDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -156,15 +160,9 @@ export function GameDetailPage() {
       }
 
       try {
-        const response = await apiFetch(`/lista/${miIdActual}`, { token });
-        if (!response.ok) {
-          throw new Error('Error al obtener la lista del usuario');
-        }
-        const lista = (await response.json()) as EntradaLista[];
+        const idsLista = await obtenerIdsLista(miIdActual, token);
         if (cancelado) return;
-        const yaAnyadido = (Array.isArray(lista) ? lista : []).some(
-          (entrada) => parseInt(String(entrada.idVideojuego), 10) === parseInt(String(id), 10),
-        );
+        const yaAnyadido = idsLista.has(parseInt(String(id), 10));
         setIdUsuarioLista(miIdActual);
         setEstadoBoton(yaAnyadido ? 'enLista' : 'disponible');
       } catch (error) {
@@ -206,6 +204,7 @@ export function GameDetailPage() {
         body: JSON.stringify(nuevaEntrada),
       });
       if (response.ok) {
+        marcarIdLista(idUsuario, parseInt(id, 10), true);
         setEstadoBoton('enLista');
         showToast('¡Juego añadido a tu lista con éxito!', 'success');
       } else {
@@ -293,6 +292,8 @@ export function GameDetailPage() {
                   key={tag}
                   className="game-tag"
                   to={`/busqueda?tag=${encodeURIComponent(tag)}`}
+                  onPointerEnter={precargarBusqueda}
+                  onFocus={precargarBusqueda}
                 >
                   {tag}
                 </Link>
@@ -320,6 +321,8 @@ export function GameDetailPage() {
                 to={`/admin/juego/${juego.miId}`}
                 id="link-editar-ficha"
                 className="admin-edit-btn"
+                onPointerEnter={precargarAdminJuego}
+                onFocus={precargarAdminJuego}
               >
                 Editar ficha
               </Link>
@@ -366,6 +369,8 @@ export function GameDetailPage() {
                   id="dev-link"
                   to={`/busqueda?dev=${desarrolladora.miId}&devName=${encodeURIComponent(desarrolladora.nombre)}`}
                   className="dev-link-wrapper"
+                  onPointerEnter={precargarBusqueda}
+                  onFocus={precargarBusqueda}
                 >
                   <div className="dev-info">
                     <GameImage

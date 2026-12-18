@@ -4,9 +4,13 @@ import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { apiFetch, mensajeError } from '../services/api';
+import { precargarRuta } from '../services/prefetchRutas';
 import type { Videojuego } from '../types/api';
 import '../styles/insertar.css';
 import '../styles/admin.css';
+
+const precargarInsertar = () => precargarRuta('insertar');
+const precargarAdminJuego = () => precargarRuta('adminJuego');
 
 /**
  * Panel de administración: listado con buscador de todos los juegos del
@@ -82,7 +86,12 @@ export function AdminPage() {
                 etiquetas.
               </p>
             </div>
-            <Link to="/insertar" className="admin-secondary-button">
+            <Link
+              to="/insertar"
+              className="admin-secondary-button"
+              onPointerEnter={precargarInsertar}
+              onFocus={precargarInsertar}
+            >
               Añadir juego nuevo
             </Link>
           </div>
@@ -131,6 +140,8 @@ export function AdminPage() {
                   key={juego.miId}
                   to={`/admin/juego/${juego.miId}`}
                   className="admin-game-card"
+                  onPointerEnter={precargarAdminJuego}
+                  onFocus={precargarAdminJuego}
                 >
                   <div className="admin-game-thumb">
                     <GameImage

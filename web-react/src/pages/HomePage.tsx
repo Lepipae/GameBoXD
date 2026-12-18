@@ -4,12 +4,15 @@ import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { GameImage } from '../components/GameImage';
 import { ErrorOverlay } from '../components/ErrorOverlay';
-import { apiFetch } from '../services/api';
+import { cargarHeroPortada, cargarRecomendacionesPortada } from '../services/portada';
+import { precargarRuta } from '../services/prefetchRutas';
 import { assetUrl } from '../utils/basePath';
 import type { ResumenVideojuego } from '../types/api';
 
 const RECOMMENDATION_WIDTHS = [200, 260, 300];
 const RECOMMENDATION_SIZES = '(max-width: 600px) 100vw, (max-width: 900px) 45vw, 260px';
+const precargarBusqueda = () => precargarRuta('busqueda');
+const precargarDetalle = () => precargarRuta('detalle');
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -23,14 +26,7 @@ export function HomePage() {
 
     const cargarHero = async () => {
       try {
-        const response = await apiFetch('/videojuegos/mas-resenyas');
-        if (!response.ok) {
-          throw new Error('Todavia no hay ninguna entrada de lista');
-        }
-        const juego = (await response.json()) as ResumenVideojuego;
-        if (!juego || juego.miId === undefined || juego.miId === null) {
-          throw new Error('La API no devolvio ningun juego');
-        }
+        const juego = await cargarHeroPortada();
         if (activo) setHero(juego);
       } catch (error) {
         console.error('Error cargando el hero:', error);
@@ -40,14 +36,8 @@ export function HomePage() {
 
     const cargarRecomendaciones = async () => {
       try {
-        const response = await apiFetch('/videojuegos/recomendaciones?limit=4');
-        if (!response.ok) {
-          throw new Error('Error de red al intentar obtener las recomendaciones');
-        }
-        const data = await response.json();
-        if (activo) {
-          setRecomendaciones(Array.isArray(data) ? (data as ResumenVideojuego[]) : []);
-        }
+        const lista = await cargarRecomendacionesPortada();
+        if (activo) setRecomendaciones(lista);
       } catch (error) {
         console.error('Error fetching video games:', error);
         if (activo) setErrorRed(true);
@@ -83,6 +73,8 @@ export function HomePage() {
               className="search-icon-wrapper"
               type="button"
               aria-label="Buscar"
+              onPointerEnter={precargarBusqueda}
+              onFocus={precargarBusqueda}
               onClick={() => buscar(searchInputRef.current?.value ?? '')}
             >
               <img src={assetUrl('/img/search.svg')} alt="" />
@@ -93,6 +85,7 @@ export function HomePage() {
               placeholder="Encuentra tus juegos favoritos"
               aria-label="Buscar videojuegos"
               ref={searchInputRef}
+              onFocus={precargarBusqueda}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') buscar(event.currentTarget.value);
               }}
@@ -114,7 +107,12 @@ export function HomePage() {
 
           <div className="hero-right" id="hero-right" hidden={!hero}>
             {hero && (
-              <Link id="hero-enlace" to={`/juego/${hero.miId}`}>
+              <Link
+                id="hero-enlace"
+                to={`/juego/${hero.miId}`}
+                onPointerEnter={precargarDetalle}
+                onFocus={precargarDetalle}
+              >
                 <GameImage
                   id="hero-imagen"
                   url={hero.urlImagen}
@@ -140,7 +138,11 @@ export function HomePage() {
               return (
                 <div className="recomendacion" id={`r${index + 1}`} key={index}>
                   {juego && (
-                    <Link to={`/juego/${juego.miId}`}>
+                    <Link
+                      to={`/juego/${juego.miId}`}
+                      onPointerEnter={precargarDetalle}
+                      onFocus={precargarDetalle}
+                    >
                       <GameImage
                         url={juego.urlImagen}
                         alt={juego.nombre}

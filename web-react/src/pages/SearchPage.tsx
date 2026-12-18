@@ -42,6 +42,20 @@ interface RespuestaPagina {
   paginada: boolean;
 }
 
+const CACHE_BUSQUEDA_TTL_MS = 120_000;
+const MAX_CACHE_BUSQUEDAS = 40;
+
+interface PaginaCacheada {
+  resultado: RespuestaPagina;
+  expira: number;
+}
+
+const cachePaginas = new Map<string, PaginaCacheada>();
+
+export function limpiarCacheBusqueda(): void {
+  cachePaginas.clear();
+}
+
 /** Descarta juegos sin nombre o sin imagen (como el script original). */
 export function filtrarJuegosValidos(juegos: ResumenVideojuego[]): ResumenVideojuego[] {
   return juegos.filter(
@@ -61,40 +75,58 @@ async function solicitarPagina(busqueda: Busqueda, pagina: number): Promise<Resp
     parametros.set('dev', String(parseInt(busqueda.dev, 10)));
   }
 
-  const response = await apiFetch(`/videojuegos/pagina?${parametros.toString()}`);
+  const clave = parametros.toString();
+  const cacheada = cachePaginas.get(clave);
+  if (cacheada && cacheada.expira > Date.now()) {
+    return cacheada.resultado;
+  }
+
+  const response = await apiFetch(`/videojuegos/pagina?${clave}`);
   if (!response.ok) {
     throw new Error('Error al conectar con la base de datos de videojuegos');
   }
   const datos: unknown = await response.json();
   const cabeceraTotal = response.headers?.get?.('X-Total-Count');
 
+  let resultado: RespuestaPagina;
   if (Array.isArray(datos)) {
     if (cabeceraTotal) {
       const totalCabecera = parseInt(cabeceraTotal, 10);
       const totalPages = Math.ceil(totalCabecera / PAGE_SIZE) || 1;
-      return {
+      resultado = {
         juegosPagina: datos as ResumenVideojuego[],
         totalPages,
         totalResultados: Number.isNaN(totalCabecera) ? null : totalCabecera,
         paginada: true,
       };
+    } else {
+      const desde = pagina * PAGE_SIZE;
+      resultado = {
+        juegosPagina: (datos as ResumenVideojuego[]).slice(desde, desde + PAGE_SIZE),
+        totalPages: Math.ceil(datos.length / PAGE_SIZE) || 1,
+        totalResultados: null,
+        paginada: false,
+      };
     }
-    const desde = pagina * PAGE_SIZE;
-    return {
-      juegosPagina: (datos as ResumenVideojuego[]).slice(desde, desde + PAGE_SIZE),
-      totalPages: Math.ceil(datos.length / PAGE_SIZE) || 1,
-      totalResultados: null,
-      paginada: false,
+  } else {
+    const paginado = datos as PaginaVideojuegos;
+    resultado = {
+      juegosPagina: paginado.content || [],
+      totalPages: paginado.totalPages ?? 1,
+      totalResultados: typeof paginado.totalElements === 'number' ? paginado.totalElements : null,
+      paginada: true,
     };
   }
 
-  const paginado = datos as PaginaVideojuegos;
-  return {
-    juegosPagina: paginado.content || [],
-    totalPages: paginado.totalPages ?? 1,
-    totalResultados: typeof paginado.totalElements === 'number' ? paginado.totalElements : null,
-    paginada: true,
-  };
+  cachePaginas.set(clave, {
+    resultado,
+    expira: Date.now() + CACHE_BUSQUEDA_TTL_MS,
+  });
+  if (cachePaginas.size > MAX_CACHE_BUSQUEDAS) {
+    const primera = cachePaginas.keys().next().value;
+    if (primera !== undefined) cachePaginas.delete(primera);
+  }
+  return resultado;
 }
 
 export function SearchPage() {

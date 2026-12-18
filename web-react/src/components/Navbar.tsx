@@ -1,8 +1,16 @@
 import { memo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { precargarRuta, type RutaApp } from '../services/prefetchRutas';
 import { saveReturnUrl } from '../services/redirect';
 import { assetUrl } from '../utils/basePath';
+
+const precargar = (ruta: RutaApp) => () => precargarRuta(ruta);
+const precargarLogin = precargar('login');
+const precargarBusqueda = precargar('busqueda');
+const precargarMiLista = precargar('miLista');
+const precargarInsertar = precargar('insertar');
+const precargarAdmin = precargar('admin');
 
 interface NavbarProps {
   /** 'standard' = cabecera con sesión; 'login' = Volver + título; 'insert' = Volver al inicio */
@@ -20,6 +28,9 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
   const guardarRetorno = () => {
     saveReturnUrl(`${location.pathname}${location.search}`);
   };
+
+  const precargarUsuario = isAuthenticated ? precargarMiLista : precargarLogin;
+  const precargarLista = isAuthenticated ? precargarMiLista : precargarLogin;
 
   if (variant === 'login') {
     return (
@@ -67,6 +78,8 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
           className="icon-button"
           aria-label="Usuario"
           id="btn-user-icon"
+          onPointerEnter={precargarUsuario}
+          onFocus={precargarUsuario}
           onClick={() => {
             if (!isAuthenticated) guardarRetorno();
           }}
@@ -79,6 +92,8 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
             to="/login"
             id="link-login"
             className="nav-button-link"
+            onPointerEnter={precargarLogin}
+            onFocus={precargarLogin}
             onClick={guardarRetorno}
           >
             <span id="btn-login" className="nav-button">
@@ -91,6 +106,8 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
           id="btn-todos-juegos"
           className="nav-button"
           type="button"
+          onPointerEnter={precargarBusqueda}
+          onFocus={precargarBusqueda}
           onClick={() => navigate('/busqueda')}
         >
           Ver todos los juegos
@@ -101,6 +118,8 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
           id="link-mi-lista"
           className="miLista-link"
           aria-label="Mi lista"
+          onPointerEnter={precargarLista}
+          onFocus={precargarLista}
           onClick={() => {
             if (!isAuthenticated) guardarRetorno();
           }}
@@ -113,7 +132,13 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
         </Link>
 
         {isAuthenticated && esAdmin && (
-          <Link to="/insertar" id="link-insertar" className="nav-button-link">
+          <Link
+            to="/insertar"
+            id="link-insertar"
+            className="nav-button-link"
+            onPointerEnter={precargarInsertar}
+            onFocus={precargarInsertar}
+          >
             <span id="btn-insertar" className="nav-button">
               Añadir juego
             </span>
@@ -121,7 +146,13 @@ export const Navbar = memo(function Navbar({ variant = 'standard', title }: Navb
         )}
 
         {isAuthenticated && esAdmin && (
-          <Link to="/admin" id="link-admin" className="nav-button-link">
+          <Link
+            to="/admin"
+            id="link-admin"
+            className="nav-button-link"
+            onPointerEnter={precargarAdmin}
+            onFocus={precargarAdmin}
+          >
             <span id="btn-admin" className="nav-button">
               Admin
             </span>

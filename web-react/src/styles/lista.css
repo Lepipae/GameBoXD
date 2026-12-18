@@ -496,6 +496,9 @@
     display: flex;
     transition: border-color 0.3s ease;
     animation: slideInUp 0.3s ease-out;
+    /* Las tarjetas fuera de pantalla no se miden ni se pintan */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
 }
 
 .game-list-card:hover {

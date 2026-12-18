@@ -4,31 +4,18 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { getCurrentUser, getToken } from './services/session';
+import { cargarRuta, precargarRuta } from './services/prefetchRutas';
 import { HomePage } from './pages/HomePage';
 import { routerBasename } from './utils/basePath';
 
 const CRTWarp = lazy(() => import('./components/CRTWarp'));
-const LoginPage = lazy(() =>
-  import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })),
-);
-const SearchPage = lazy(() =>
-  import('./pages/SearchPage').then((module) => ({ default: module.SearchPage })),
-);
-const GameDetailPage = lazy(() =>
-  import('./pages/GameDetailPage').then((module) => ({ default: module.GameDetailPage })),
-);
-const MyListPage = lazy(() =>
-  import('./pages/MyListPage').then((module) => ({ default: module.MyListPage })),
-);
-const InsertGamePage = lazy(() =>
-  import('./pages/InsertGamePage').then((module) => ({ default: module.InsertGamePage })),
-);
-const AdminPage = lazy(() =>
-  import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })),
-);
-const AdminGameEditPage = lazy(() =>
-  import('./pages/AdminGameEditPage').then((module) => ({ default: module.AdminGameEditPage })),
-);
+const LoginPage = lazy(() => cargarRuta('login'));
+const SearchPage = lazy(() => cargarRuta('busqueda'));
+const GameDetailPage = lazy(() => cargarRuta('detalle'));
+const MyListPage = lazy(() => cargarRuta('miLista'));
+const InsertGamePage = lazy(() => cargarRuta('insertar'));
+const AdminPage = lazy(() => cargarRuta('admin'));
+const AdminGameEditPage = lazy(() => cargarRuta('adminJuego'));
 
 type IdleWindow = Window & {
   requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
@@ -143,18 +130,18 @@ export default function App() {
     // Precarga en segundo plano las rutas secundarias cuando el navegador está
     // libre: la navegación posterior es instantánea sin penalizar la carga inicial.
     return whenIdle(() => {
-      void import('./pages/SearchPage');
-      void import('./pages/GameDetailPage');
-      void import('./pages/LoginPage');
+      precargarRuta('busqueda');
+      precargarRuta('detalle');
+      precargarRuta('login');
       // Las rutas protegidas no se piden sin sesión: el visitante anónimo no
       // puede abrirlas y ProtectedRoute redirige a /login sin cargarlas.
       if (getToken()) {
-        void import('./pages/MyListPage');
+        precargarRuta('miLista');
         const usuario = getCurrentUser();
         if (usuario?.rol === 'administrador') {
-          void import('./pages/InsertGamePage');
-          void import('./pages/AdminPage');
-          void import('./pages/AdminGameEditPage');
+          precargarRuta('insertar');
+          precargarRuta('admin');
+          precargarRuta('adminJuego');
         }
       }
     }, 2500);
